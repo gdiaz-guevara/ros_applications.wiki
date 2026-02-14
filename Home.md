@@ -44,16 +44,3 @@ ros_applications/
 ├── learning_tf2_py/
 ```
 ---
-
-# 🎯 Course Goal
-
-By the end of this course, you will be able to:
-
-- Understand TF2 deeply  
-- Create static and dynamic broadcasters  
-- Query transformations using listeners  
-- Visualize and debug TF2 in RViz2  
-- Build real, scalable ROS 2 applications  
-
----
-
