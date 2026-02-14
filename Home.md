@@ -29,43 +29,10 @@ Each module includes:
 
 # 🧭 Main Modules
 
-## 🔹 1. Introduction to TF2  
+## 🔹 1. TF2  
 Core concepts of frames, transformations, and the TF tree.  
-**→ [Go to module](./Introduction-to-TF2.md)**
+**→ [Go to module](Introduction-to-TF2)**
 
-## 🔹 2. Static Transform Broadcaster  
-How to publish fixed transformations between frames.  
-**→ (Coming soon)**
-
-## 🔹 3. Dynamic Transform Broadcaster  
-How to publish transformations that change over time.  
-**→ (Coming soon)**
-
-## 🔹 4. TF2 Listener  
-How to query transformations between frames in real time.  
-**→ (Coming soon)**
-
-## 🔹 5. lookupTransform  
-How to retrieve specific transformations between two frames.  
-**→ (Coming soon)**
-
-## 🔹 6. TF2 Math  
-Rotations, quaternions, matrices, and composition of transforms.  
-**→ (Coming soon)**
-
-## 🔹 7. RViz2 Visualization  
-How to visualize and debug TF2 in RViz2.  
-**→ (Coming soon)**
-
----
-
-# 🛠️ Requirements
-
-- ROS 2 (recommended: Jazzy)  
-- Python 3  
-- Colcon  
-- RViz2  
-- A workspace created by the student (`ras_ws`)  
 
 ---
 
@@ -74,24 +41,8 @@ How to visualize and debug TF2 in RViz2.
 ```
 ros_applications/
 ├── README.md
-├── packages/
-│   └── learning_tf2_py/
-└── docs/
-    ├── images/
-    └── diagrams/
+├── learning_tf2_py/
 ```
-
----
-
-# 🚀 How to Use This Wiki
-
-1. Create your own workspace (`ras_ws`)  
-2. Copy the packages from this repository  
-3. Follow the modules in order  
-4. Run the examples  
-5. Visualize everything in RViz2  
-6. Complete the exercises  
-
 ---
 
 # 🎯 Course Goal
@@ -106,5 +57,3 @@ By the end of this course, you will be able to:
 
 ---
 
-## Sections  
-👉 [TF2](Introduction-to-TF2)
