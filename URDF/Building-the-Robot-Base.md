@@ -202,4 +202,4 @@ This is the foundation for the full robot.
 
 - [Back to Home](Home)  
 - [Before: Xacro](Xacro)  
-- [Next: Joint Types & Movement](Joint-Types-&-Movement)
+- [Next: Joint Types & Movement](Joint-Types-Movement)
