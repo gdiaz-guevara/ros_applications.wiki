@@ -22,3 +22,4 @@ And your robot is ready too.
 
 - [Back to Home](Home)  
 - [Before: Tools & Plugins for URDF (2026)](Tools-Plugins-for-URDF-2026)
+- [Next: Activity](Activity-urdf)

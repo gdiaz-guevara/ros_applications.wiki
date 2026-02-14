@@ -301,4 +301,4 @@ You should see:
 
 - [Back to Home](Home)  
 - [Before: Adding Casters](Adding-Casters)  
-- [Next: Tools & Plugins for URDF (2026)](Tools-&-Plugins-for-URDF-2026)
+- [Next: Tools & Plugins for URDF (2026)](Tools-Plugins-for-URDF-2026)

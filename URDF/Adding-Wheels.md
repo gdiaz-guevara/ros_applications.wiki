@@ -231,5 +231,5 @@ You should see:
 # Navigation
 
 - [Back to Home](Home)  
-- [Before: Joint Types & Movement](Joint-Types-Movement)  
+- [Before: Joint Types  Movement](Joint-Types-Movement)  
 - [Next: Adding Casters](Adding-Casters)
