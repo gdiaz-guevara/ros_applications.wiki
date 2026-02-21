@@ -1,299 +1,153 @@
-# Adding Sensors
+# Adding Sonars (Pioneer 3‑DX)
 
-Sensors allow the robot to perceive its environment.  
-In URDF, sensors are modeled as:
+The Pioneer 3‑DX includes two ultrasonic sonar modules:
 
-- links (physical body of the sensor)  
-- joints (how they attach to the robot)  
-- optional meshes (for realistic visualization)  
+- a **front sonar** mounted on the upper front panel  
+- a **rear sonar** mounted on the back panel  
 
-This section adds a **front-mounted sensor**, typically a LiDAR or depth camera.
+These sensors are passive in URDF:  
+they do not simulate ultrasonic behavior, but they provide accurate **visual representation** and **reference frames** for future plugins.
 
----
-
-# 1. Sensor Dimensions (Xacro Properties)
-
-Define sensor parameters:
-
-```
-<xacro:property name="sensor_width" value="0.05"/>
-<xacro:property name="sensor_height" value="0.05"/>
-<xacro:property name="sensor_depth" value="0.03"/>
-<xacro:property name="sensor_offset_x" value="${base_length/2 + sensor_depth/2}"/>
-<xacro:property name="sensor_offset_z" value="${base_height/2 + sensor_height/2}"/>
-```
-
-Meaning:
-
-- sensor is a small box  
-- placed at the front of the robot  
-- height matches the top of the base  
+This section explains how both sonars are modeled and attached to the robot.
 
 ---
 
-# 2. Sensor Macro
+# 1. Sonar Components
 
-Define a reusable sensor block:
+Each sonar consists of:
+
+- a **link** containing:
+  - inertial properties  
+  - a visual mesh  
+  - a simple collision shape  
+- a **fixed joint** attaching it to the base  
+
+Meshes are located in:
 
 ```
-<xacro:macro name="sensor" params="name">
+rasbot_description/meshes/p3dx/
+```
 
-  <link name="${name}">
+and use the material:
+
+```
+SonarYellow
+```
+
+---
+
+# 2. Sonar Macro
+
+Both sonars are defined inside a single macro:
+
+```xml
+<xacro:macro name="p3dx_sonars" params="">
+
+  <!-- Front sonar -->
+  <link name="front_sonar">
+    <inertial>
+      <mass value="0.0001"/>
+      <origin xyz="0 0 0"/>
+      <inertia ixx="1" iyy="1" izz="1"/>
+    </inertial>
+
     <visual>
+      <origin xyz="0 0 0"/>
       <geometry>
-        <box size="${sensor_depth} ${sensor_width} ${sensor_height}"/>
+        <mesh filename="package://rasbot_description/meshes/p3dx/front_sonar.stl"/>
       </geometry>
-      <material name="blue"/>
+      <material name="SonarYellow"/>
     </visual>
 
     <collision>
+      <origin xyz="0 0 0"/>
       <geometry>
-        <box size="${sensor_depth} ${sensor_width} ${sensor_height}"/>
+        <box size="0.05 0.05 0.05"/>
       </geometry>
     </collision>
-
-    <inertial>
-      <mass value="0.1"/>
-      <origin xyz="0 0 0"/>
-      <inertia ixx="0.0001" iyy="0.0001" izz="0.0001" ixy="0" ixz="0" iyz="0"/>
-    </inertial>
   </link>
+
+  <joint name="base_front_sonar_joint" type="fixed">
+    <origin xyz="-0.198 0 0.208"/>
+    <parent link="base_link"/>
+    <child link="front_sonar"/>
+  </joint>
+
+  <!-- Rear sonar -->
+  <link name="back_sonar">
+    <inertial>
+      <mass value="0.0001"/>
+      <origin xyz="0 0 0"/>
+      <inertia ixx="1" iyy="1" izz="1"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="package://rasbot_description/meshes/p3dx/back_sonar.stl"/>
+      </geometry>
+      <material name="SonarYellow"/>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0"/>
+      <geometry>
+        <box size="0.5 0.25 0.05"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="base_back_sonar_joint" type="fixed">
+    <origin xyz="0.109 0 0.209"/>
+    <parent link="base_link"/>
+    <child link="back_sonar"/>
+  </joint>
 
 </xacro:macro>
 ```
 
-This creates a simple sensor body.
+---
+
+# 3. Including the Sonars in the Robot
+
+Add the macro to the main robot file:
+
+```xml
+<xacro:include filename="$(find rasbot_description)/urdf/p3dx_sonars.urdf.xacro"/>
+```
+
+Then instantiate it:
+
+```xml
+<xacro:p3dx_sonars/>
+```
+
+This attaches:
+
+- the **front sonar** at `(-0.198, 0, 0.208)`  
+- the **rear sonar** at `(0.109, 0, 0.209)`  
+
+Both are fixed to the base.
 
 ---
 
-# 3. Instantiating the Sensor
+# 4. Launching the Robot with Sonars
+
+To visualize the robot:
 
 ```
-<xacro:sensor name="front_sensor"/>
+ros2 launch rasbot_description display.launch.py model:=urdf/p3dx.urdf.xacro
 ```
 
----
+You should now see:
 
-# 4. Attaching the Sensor with a Joint
+- the chassis  
+- the wheels  
+- the caster  
+- the front sonar  
+- the rear sonar  
 
-Sensors are usually rigidly attached, so we use a **fixed** joint.
-
-```
-<joint name="front_sensor_joint" type="fixed">
-  <parent link="base_link"/>
-  <child link="front_sensor"/>
-  <origin xyz="${sensor_offset_x} 0 ${sensor_offset_z}"/>
-</joint>
-```
-
-Notes:
-
-- sensor is centered on Y  
-- placed at the front of the robot  
-- height matches the top panel  
-
----
-
-# 5. Optional: Using a Mesh Instead of a Box
-
-If you have a sensor mesh:
-
-```
-<visual>
-  <geometry>
-    <mesh filename="package://rasbot_description/meshes/lidar.stl"/>
-  </geometry>
-</visual>
-```
-
-Replace the box geometry with the mesh.
-
----
-
-# 6. Complete Example: Base + Wheels + Caster + Sensor
-
-```
-<?xml version="1.0"?>
-<robot name="robot_with_sensor" xmlns:xacro="http://www.ros.org/wiki/xacro">
-
-  <!-- Base properties -->
-  <xacro:property name="base_length" value="0.6"/>
-  <xacro:property name="base_width" value="0.4"/>
-  <xacro:property name="base_height" value="0.15"/>
-  <xacro:property name="base_mass" value="5.0"/>
-
-  <!-- Wheel properties -->
-  <xacro:property name="wheel_radius" value="0.05"/>
-  <xacro:property name="wheel_width" value="0.02"/>
-  <xacro:property name="wheel_offset_x" value="0.2"/>
-  <xacro:property name="wheel_offset_y" value="${base_width/2 + wheel_width/2}"/>
-
-  <!-- Caster properties -->
-  <xacro:property name="caster_radius" value="0.03"/>
-  <xacro:property name="caster_offset_x" value="-0.25"/>
-  <xacro:property name="caster_offset_z" value="${caster_radius}"/>
-
-  <!-- Sensor properties -->
-  <xacro:property name="sensor_width" value="0.05"/>
-  <xacro:property name="sensor_height" value="0.05"/>
-  <xacro:property name="sensor_depth" value="0.03"/>
-  <xacro:property name="sensor_offset_x" value="${base_length/2 + sensor_depth/2}"/>
-  <xacro:property name="sensor_offset_z" value="${base_height/2 + sensor_height/2}"/>
-
-  <!-- Materials -->
-  <material name="gray"><color rgba="0.5 0.5 0.5 1"/></material>
-  <material name="black"><color rgba="0 0 0 1"/></material>
-  <material name="blue"><color rgba="0 0 1 1"/></material>
-
-  <!-- Base link -->
-  <link name="base_link">
-    <visual>
-      <geometry>
-        <box size="${base_length} ${base_width} ${base_height}"/>
-      </geometry>
-      <material name="gray"/>
-    </visual>
-    <collision>
-      <geometry>
-        <box size="${base_length} ${base_width} ${base_height}"/>
-      </geometry>
-    </collision>
-    <inertial>
-      <mass value="${base_mass}"/>
-      <origin xyz="0 0 0"/>
-      <inertia ixx="0.1" iyy="0.1" izz="0.1" ixy="0" ixz="0" iyz="0"/>
-    </inertial>
-  </link>
-
-  <!-- Wheel macro -->
-  <xacro:macro name="wheel" params="name">
-    <link name="${name}">
-      <visual>
-        <geometry>
-          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
-        </geometry>
-        <material name="black"/>
-      </visual>
-      <collision>
-        <geometry>
-          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
-        </geometry>
-      </collision>
-      <inertial>
-        <mass value="0.2"/>
-        <origin xyz="0 0 0"/>
-        <inertia ixx="0.001" iyy="0.001" izz="0.0005" ixy="0" ixz="0" iyz="0"/>
-      </inertial>
-    </link>
-  </xacro:macro>
-
-  <!-- Caster macro -->
-  <xacro:macro name="caster" params="name">
-    <link name="${name}">
-      <visual>
-        <geometry>
-          <sphere radius="${caster_radius}"/>
-        </geometry>
-        <material name="black"/>
-      </visual>
-      <collision>
-        <geometry>
-          <sphere radius="${caster_radius}"/>
-        </geometry>
-      </collision>
-      <inertial>
-        <mass value="0.1"/>
-        <origin xyz="0 0 0"/>
-        <inertia ixx="0.0002" iyy="0.0002" izz="0.0002" ixy="0" ixz="0" iyz="0"/>
-      </inertial>
-    </link>
-  </xacro:macro>
-
-  <!-- Sensor macro -->
-  <xacro:macro name="sensor" params="name">
-    <link name="${name}">
-      <visual>
-        <geometry>
-          <box size="${sensor_depth} ${sensor_width} ${sensor_height}"/>
-        </geometry>
-        <material name="blue"/>
-      </visual>
-      <collision>
-        <geometry>
-          <box size="${sensor_depth} ${sensor_width} ${sensor_height}"/>
-        </geometry>
-      </collision>
-      <inertial>
-        <mass value="0.1"/>
-        <origin xyz="0 0 0"/>
-        <inertia ixx="0.0001" iyy="0.0001" izz="0.0001" ixy="0" ixz="0" iyz="0"/>
-      </inertial>
-    </link>
-  </xacro:macro>
-
-  <!-- Instantiate wheels -->
-  <xacro:wheel name="left_wheel"/>
-  <xacro:wheel name="right_wheel"/>
-
-  <!-- Instantiate caster -->
-  <xacro:caster name="rear_caster"/>
-
-  <!-- Instantiate sensor -->
-  <xacro:sensor name="front_sensor"/>
-
-  <!-- Wheel joints -->
-  <joint name="left_wheel_joint" type="continuous">
-    <parent link="base_link"/>
-    <child link="left_wheel"/>
-    <origin xyz="${wheel_offset_x} ${wheel_offset_y} ${wheel_radius}"/>
-    <axis xyz="0 1 0"/>
-  </joint>
-
-  <joint name="right_wheel_joint" type="continuous">
-    <parent link="base_link"/>
-    <child link="right_wheel"/>
-    <origin xyz="${wheel_offset_x} -${wheel_offset_y} ${wheel_radius}"/>
-    <axis xyz="0 1 0"/>
-  </joint>
-
-  <!-- Caster joint -->
-  <joint name="rear_caster_joint" type="continuous">
-    <parent link="base_link"/>
-    <child link="rear_caster"/>
-    <origin xyz="${caster_offset_x} 0 ${caster_offset_z}"/>
-    <axis xyz="0 0 1"/>
-  </joint>
-
-  <!-- Sensor joint -->
-  <joint name="front_sensor_joint" type="fixed">
-    <parent link="base_link"/>
-    <child link="front_sensor"/>
-    <origin xyz="${sensor_offset_x} 0 ${sensor_offset_z}"/>
-  </joint>
-
-</robot>
-```
-
-Save as:
-
-```
-rasbot_description/urdf/base_with_sensor.urdf.xacro
-```
-
----
-
-# 7. Launching the Robot with Sensor
-
-```
-ros2 launch rasbot_description display.launch.py model:=urdf/base_with_sensor.urdf.xacro
-```
-
-You should see:
-
-- the base  
-- two wheels  
-- one caster  
-- a front-mounted sensor  
+All correctly positioned and colored.
 
 ---
 

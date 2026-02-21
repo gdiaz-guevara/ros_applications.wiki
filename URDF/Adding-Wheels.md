@@ -1,230 +1,159 @@
-# Adding Wheels
+# Adding Wheels (Pioneer 3‑DX)
 
-Now that the robot base is defined and you understand how joints work, it is time to add wheels.  
-Wheels introduce:
+With the robot base fully defined, the next step is to add the wheels.  
+The Pioneer 3‑DX uses two differential‑drive wheels, each with:
 
-- new links  
-- continuous joints  
+- its own link  
+- a hubcap link  
+- a fixed joint between wheel and hubcap  
+- a continuous joint connecting the wheel to the base  
 - correct placement using origins  
-- xacro macros for reuse  
+- a reusable xacro macro  
 
-This section builds two wheels and attaches them to the base.
-
----
-
-# 1. Wheel Dimensions (Xacro Properties)
-
-Define wheel parameters at the top of the file:
-
-```
-<xacro:property name="wheel_radius" value="0.05"/>
-<xacro:property name="wheel_width" value="0.02"/>
-<xacro:property name="wheel_offset_x" value="0.2"/>
-<xacro:property name="wheel_offset_y" value="${base_width/2 + wheel_width/2}"/>
-```
-
-Meaning:
-
-- radius → 5 cm  
-- width → 2 cm  
-- wheels are placed 20 cm forward  
-- wheels are placed at the sides of the base  
+This section explains how the wheel macro works and how to attach the wheels to the robot.
 
 ---
 
-# 2. Wheel Macro
+# 1. Wheel Macro (p3dx_wheel)
 
-Create a reusable wheel macro:
+We define a reusable macro that creates:
 
-```
-<xacro:macro name="wheel" params="name">
+- the wheel link  
+- the hubcap link  
+- the fixed joint between them  
+- the continuous joint that attaches the wheel to the base  
 
-  <link name="${name}">
+The macro receives:
+
+- `suffix` → `"left"` or `"right"`  
+- `reflect` → `-1` for left, `+1` for right  
+
+```xml
+<xacro:macro name="p3dx_wheel" params="suffix reflect">
+
+  <!-- Wheel -->
+  <link name="p3dx_${suffix}_wheel">
+    <inertial>
+      <mass value="0.5"/>
+      <origin xyz="0 0 0"/>
+      <inertia ixx="0.0124" ixy="0" ixz="0"
+               iyy="0.0152" iyz="0"
+               izz="0.0117"/>
+    </inertial>
+
     <visual>
+      <origin xyz="0 0 0"/>
       <geometry>
-        <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        <mesh filename="package://rasbot_description/meshes/p3dx/${suffix}_wheel.stl"/>
       </geometry>
-      <material name="black"/>
+      <material name="WheelBlack"/>
     </visual>
 
     <collision>
+      <origin xyz="0 0 0" rpy="${-3.14159/2} 0 0"/>
       <geometry>
-        <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        <cylinder radius="0.09" length="0.02"/>
       </geometry>
     </collision>
-
-    <inertial>
-      <mass value="0.2"/>
-      <origin xyz="0 0 0"/>
-      <inertia ixx="0.001" iyy="0.001" izz="0.0005" ixy="0" ixz="0" iyz="0"/>
-    </inertial>
   </link>
+
+  <!-- Hubcap -->
+  <link name="p3dx_${suffix}_hubcap">
+    <inertial>
+      <mass value="0.01"/>
+      <origin xyz="0 0 0"/>
+      <inertia ixx="0.001" ixy="0" ixz="0"
+               iyy="0.001" iyz="0"
+               izz="0.001"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="package://rasbot_description/meshes/p3dx/${suffix}_hubcap.stl"/>
+      </geometry>
+      <material name="HubcapYellow"/>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0"/>
+      <geometry>
+        <box size="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- Hubcap → Wheel (fixed) -->
+  <joint name="p3dx_${suffix}_hubcap_joint" type="fixed">
+    <origin xyz="0 0 0"/>
+    <parent link="p3dx_${suffix}_wheel"/>
+    <child link="p3dx_${suffix}_hubcap"/>
+  </joint>
+
+  <!-- Wheel → Base (continuous) -->
+  <joint name="p3dx_${suffix}_wheel_joint" type="continuous">
+    <origin xyz="0 ${reflect * 0.158} 0.091"/>
+    <parent link="base_link"/>
+    <child link="p3dx_${suffix}_wheel"/>
+    <axis xyz="0 1 0"/>
+  </joint>
 
 </xacro:macro>
 ```
 
-This creates a wheel link with:
+---
 
-- visual  
-- collision  
-- inertial properties  
+# 2. Instantiating the Wheels
+
+Once the macro is defined, we create the left and right wheels:
+
+```xml
+<xacro:p3dx_wheel suffix="left"  reflect="-1"/>
+<xacro:p3dx_wheel suffix="right" reflect="1"/>
+```
+
+Meaning:
+
+- **left wheel** → placed at +Y  
+- **right wheel** → placed at −Y  
+- both rotate around the **y‑axis**  
+- both are positioned at the correct height (0.091 m)  
 
 ---
 
-# 3. Instantiating the Wheels
+# 3. Including the Wheel Macro in the Robot
 
-Use the macro to create left and right wheels:
+Add this line to your main robot file:
 
-```
-<xacro:wheel name="left_wheel"/>
-<xacro:wheel name="right_wheel"/>
-```
-
----
-
-# 4. Attaching Wheels with Joints
-
-Wheels rotate, so we use **continuous** joints.
-
-## Left wheel joint
-
-```
-<joint name="left_wheel_joint" type="continuous">
-  <parent link="base_link"/>
-  <child link="left_wheel"/>
-  <origin xyz="${wheel_offset_x} ${wheel_offset_y} ${wheel_radius}"/>
-  <axis xyz="0 1 0"/>
-</joint>
+```xml
+<xacro:include filename="$(find rasbot_description)/urdf/p3dx_wheels.urdf.xacro"/>
 ```
 
-## Right wheel joint
+Then instantiate the wheels after the base:
 
-```
-<joint name="right_wheel_joint" type="continuous">
-  <parent link="base_link"/>
-  <child link="right_wheel"/>
-  <origin xyz="${wheel_offset_x} -${wheel_offset_y} ${wheel_radius}"/>
-  <axis xyz="0 1 0"/>
-</joint>
-```
-
-Notes:
-
-- wheels rotate around the **y-axis**  
-- wheels are placed at the correct height using the radius  
-- left wheel uses +Y  
-- right wheel uses -Y  
-
----
-
-# 5. Complete Example: Base + Wheels
-
-```
-<?xml version="1.0"?>
-<robot name="robot_with_wheels" xmlns:xacro="http://www.ros.org/wiki/xacro">
-
-  <xacro:property name="base_length" value="0.6"/>
-  <xacro:property name="base_width" value="0.4"/>
-  <xacro:property name="base_height" value="0.15"/>
-  <xacro:property name="base_mass" value="5.0"/>
-
-  <xacro:property name="wheel_radius" value="0.05"/>
-  <xacro:property name="wheel_width" value="0.02"/>
-  <xacro:property name="wheel_offset_x" value="0.2"/>
-  <xacro:property name="wheel_offset_y" value="${base_width/2 + wheel_width/2}"/>
-
-  <material name="gray">
-    <color rgba="0.5 0.5 0.5 1"/>
-  </material>
-
-  <material name="blue">
-    <color rgba="0 0 1 1"/>
-  </material>
-
-  <material name="black">
-    <color rgba="0 0 0 1"/>
-  </material>
-
-  <link name="base_link">
-    <visual>
-      <geometry>
-        <box size="${base_length} ${base_width} ${base_height}"/>
-      </geometry>
-      <material name="gray"/>
-    </visual>
-    <collision>
-      <geometry>
-        <box size="${base_length} ${base_width} ${base_height}"/>
-      </geometry>
-    </collision>
-    <inertial>
-      <mass value="${base_mass}"/>
-      <origin xyz="0 0 0"/>
-      <inertia ixx="0.1" iyy="0.1" izz="0.1" ixy="0" ixz="0" iyz="0"/>
-    </inertial>
-  </link>
-
-  <xacro:macro name="wheel" params="name">
-    <link name="${name}">
-      <visual>
-        <geometry>
-          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
-        </geometry>
-        <material name="black"/>
-      </visual>
-      <collision>
-        <geometry>
-          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
-        </geometry>
-      </collision>
-      <inertial>
-        <mass value="0.2"/>
-        <origin xyz="0 0 0"/>
-        <inertia ixx="0.001" iyy="0.001" izz="0.0005" ixy="0" ixz="0" iyz="0"/>
-      </inertial>
-    </link>
-  </xacro:macro>
-
-  <xacro:wheel name="left_wheel"/>
-  <xacro:wheel name="right_wheel"/>
-
-  <joint name="left_wheel_joint" type="continuous">
-    <parent link="base_link"/>
-    <child link="left_wheel"/>
-    <origin xyz="${wheel_offset_x} ${wheel_offset_y} ${wheel_radius}"/>
-    <axis xyz="0 1 0"/>
-  </joint>
-
-  <joint name="right_wheel_joint" type="continuous">
-    <parent link="base_link"/>
-    <child link="right_wheel"/>
-    <origin xyz="${wheel_offset_x} -${wheel_offset_y} ${wheel_radius}"/>
-    <axis xyz="0 1 0"/>
-  </joint>
-
-</robot>
-```
-
-Save as:
-
-```
-rasbot_description/urdf/base_with_wheels.urdf.xacro
+```xml
+<xacro:p3dx_base name="p3dx"/>
+<xacro:p3dx_wheel suffix="left"  reflect="-1"/>
+<xacro:p3dx_wheel suffix="right" reflect="1"/>
 ```
 
 ---
 
-# 6. Launching the Robot with Wheels
+# 4. Launching the Robot with Wheels
+
+To visualize the robot with wheels:
 
 ```
-ros2 launch rasbot_description display.launch.py model:=urdf/base_with_wheels.urdf.xacro
+ros2 launch rasbot_description display.launch.py model:=urdf/p3dx.urdf.xacro
 ```
 
-You should see:
+You should now see:
 
-- the base  
-- two wheels  
-- correct placement  
-- correct rotation axes  
+- the red chassis  
+- the black top plate  
+- the two wheels  
+- the yellow hubcaps  
+- correct placement and rotation axes  
 
 ---
 

@@ -1,175 +1,45 @@
-# Building the Robot Base
+# Defining Materials and Building the Pioneer 3‑DX Base
 
-Now that you understand URDF fundamentals — shapes, origins, materials, collision geometry, inertial models, and xacro — it is time to start building the actual robot.
-
-We begin with the **robot base**, the root of the entire kinematic tree.  
-This base will serve as the foundation for wheels, sensors, arms, and everything else that comes later.
+Before constructing the robot base, we must define all the materials that will be used across the Pioneer 3‑DX model.  
+This keeps the URDF clean, reusable, and consistent.
 
 ---
 
-# 1. Defining the Base Link
+# 1. Creating the Material Library
 
-Every robot must have exactly one root link.  
-We will call it:
+We start by defining a **xacro macro** that contains all the colors used by the Pioneer 3‑DX:
 
-```
-base_link
-```
-
-Start with a simple box:
-
-```
-<link name="base_link">
-
-  <visual>
-    <geometry>
-      <box size="0.6 0.4 0.15"/>
-    </geometry>
-    <material name="gray"/>
-  </visual>
-
-  <collision>
-    <geometry>
-      <box size="0.6 0.4 0.15"/>
-    </geometry>
-  </collision>
-
-  <inertial>
-    <mass value="5.0"/>
-    <origin xyz="0 0 0"/>
-    <inertia ixx="0.1" iyy="0.1" izz="0.1" ixy="0" ixz="0" iyz="0"/>
-  </inertial>
-
-</link>
-```
-
-This gives the robot a physical body:
-
-- 60 cm long  
-- 40 cm wide  
-- 15 cm tall  
-- 5 kg mass  
-
----
-
-# 2. Using Xacro Properties for Dimensions
-
-Instead of hardcoding values, define them as variables:
-
-```
-<xacro:property name="base_length" value="0.6"/>
-<xacro:property name="base_width" value="0.4"/>
-<xacro:property name="base_height" value="0.15"/>
-<xacro:property name="base_mass" value="5.0"/>
-```
-
-Use them:
-
-```
-<box size="${base_length} ${base_width} ${base_height}"/>
-```
-
-This makes the robot scalable and easy to modify.
-
----
-
-# 3. Adding a Top Panel (Multiple Shapes)
-
-Let’s add a second shape on top of the base.
-
-```
-<visual>
-  <origin xyz="0 0 ${base_height/2 + 0.02}"/>
-  <geometry>
-    <box size="${base_length} ${base_width} 0.04"/>
-  </geometry>
-  <material name="blue"/>
-</visual>
-```
-
-This creates a thin blue plate above the base.
-
----
-
-# 4. Adding Mounting Holes (Cylinders)
-
-Add four cylinders to represent mounting posts:
-
-```
-<visual>
-  <origin xyz="${base_length/2 - 0.05} ${base_width/2 - 0.05} ${base_height/2}"/>
-  <geometry>
-    <cylinder radius="0.02" length="0.1"/>
-  </geometry>
-  <material name="black"/>
-</visual>
-```
-
-Repeat for the other corners.
-
----
-
-# 5. Complete Base Link (Xacro Version)
-
-```
+```xml
 <?xml version="1.0"?>
-<robot name="robot_base" xmlns:xacro="http://www.ros.org/wiki/xacro">
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-  <xacro:property name="base_length" value="0.6"/>
-  <xacro:property name="base_width" value="0.4"/>
-  <xacro:property name="base_height" value="0.15"/>
-  <xacro:property name="base_mass" value="5.0"/>
+  <xacro:macro name="p3dx_materials" params="">
 
-  <material name="gray">
-    <color rgba="0.5 0.5 0.5 1"/>
-  </material>
+    <material name="ChassisRed">
+      <color rgba="0.851 0.000 0.000 1.0"/>
+    </material>
 
-  <material name="blue">
-    <color rgba="0 0 1 1"/>
-  </material>
+    <material name="TopBlack">
+      <color rgba="0.038 0.038 0.038 1.0"/>
+    </material>
 
-  <material name="black">
-    <color rgba="0 0 0 1"/>
-  </material>
+    <material name="WheelBlack">
+      <color rgba="0.117 0.117 0.117 1.0"/>
+    </material>
 
-  <link name="base_link">
+    <material name="CasterGrey">
+      <color rgba="0.500 0.500 0.500 1.0"/>
+    </material>
 
-    <visual>
-      <geometry>
-        <box size="${base_length} ${base_width} ${base_height}"/>
-      </geometry>
-      <material name="gray"/>
-    </visual>
+    <material name="HubcapYellow">
+      <color rgba="1.000 0.811 0.151 1.0"/>
+    </material>
 
-    <visual>
-      <origin xyz="0 0 ${base_height/2 + 0.02}"/>
-      <geometry>
-        <box size="${base_length} ${base_width} 0.04"/>
-      </geometry>
-      <material name="blue"/>
-    </visual>
+    <material name="SonarYellow">
+      <color rgba="0.715 0.583 0.210 1.0"/>
+    </material>
 
-    <visual>
-      <origin xyz="${base_length/2 - 0.05} ${base_width/2 - 0.05} ${base_height/2}"/>
-      <geometry>
-        <cylinder radius="0.02" length="0.1"/>
-      </geometry>
-      <material name="black"/>
-    </visual>
-
-    <collision>
-      <geometry>
-        <box size="${base_length} ${base_width} ${base_height}"/>
-      </geometry>
-    </collision>
-
-    <inertial>
-      <mass value="${base_mass}"/>
-      <origin xyz="0 0 0"/>
-      <inertia ixx="0.1" iyy="0.1" izz="0.1" ixy="0" ixz="0" iyz="0"/>
-    </inertial>
-
-  </link>
+  </xacro:macro>
 
 </robot>
 ```
@@ -177,24 +47,140 @@ Repeat for the other corners.
 Save as:
 
 ```
-rasbot_description/urdf/base.urdf.xacro
+rasbot_description/urdf/p3dx_materials.urdf.xacro
 ```
 
 ---
 
-# 6. Launching the Base
+# 2. Building the Base of the Pioneer 3‑DX
+
+Now we define the **base of the robot**, using the real STL meshes for the chassis and top plate.
+
+We include the materials and then create a macro that builds only the base:
+
+```xml
+<?xml version="1.0"?>
+<robot name="p3dx_base" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Incluir materiales -->
+  <xacro:include filename="$(find rasbot_description)/urdf/p3dx_materials.urdf.xacro"/>
+  <xacro:p3dx_materials/>
+
+  <!-- ========================================================= -->
+  <!-- MACRO: SOLO LA BASE DEL PIONEER 3-DX                      -->
+  <!-- ========================================================= -->
+  <xacro:macro name="p3dx_base" params="name">
+
+    <!-- ========================= -->
+    <!-- BASE LINK (CHASSIS)       -->
+    <!-- ========================= -->
+    <link name="base_link">
+      <inertial>
+        <mass value="3.5"/>
+        <origin xyz="0 0 0"/>
+        <inertia ixx="1" ixy="0" ixz="0"
+                 iyy="1" iyz="0"
+                 izz="1"/>
+      </inertial>
+
+      <visual>
+        <origin xyz="-0.045 0 0.148" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://rasbot_description/meshes/p3dx/chassis.stl"/>
+        </geometry>
+        <material name="ChassisRed"/>
+      </visual>
+
+      <collision>
+        <origin xyz="0 0 0"/>
+        <geometry>
+          <box size="0.01 0.01 0.01"/>
+        </geometry>
+      </collision>
+    </link>
+
+    <!-- ========================= -->
+    <!-- TOP PLATE                 -->
+    <!-- ========================= -->
+    <link name="top_plate">
+      <inertial>
+        <mass value="0.01"/>
+        <origin xyz="0 0 0"/>
+        <inertia ixx="1" ixy="0" ixz="0"
+                 iyy="1" iyz="0"
+                 izz="1"/>
+      </inertial>
+
+      <visual>
+        <origin xyz="0 0 0"/>
+        <geometry>
+          <mesh filename="package://rasbot_description/meshes/p3dx/top.stl"/>
+        </geometry>
+        <material name="TopBlack"/>
+      </visual>
+    </link>
+
+    <joint name="base_top_joint" type="fixed">
+      <origin xyz="-0.045 0 0.234" rpy="0 0 0"/>
+      <parent link="base_link"/>
+      <child link="top_plate"/>
+    </joint>
+
+  </xacro:macro>
+
+</robot>
+```
+
+Save as:
 
 ```
-ros2 launch rasbot_description display.launch.py model:=urdf/base.urdf.xacro
+rasbot_description/urdf/p3dx_base.urdf.xacro
+```
+
+---
+
+# 3. Assembling the Full Robot (Base Only)
+
+Now we create the main robot file that includes:
+
+- the material library  
+- the base macro  
+- and instantiates the base  
+
+```xml
+<?xml version="1.0"?>
+<robot name="p3dx" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find rasbot_description)/urdf/p3dx_materials.urdf.xacro"/>
+  <xacro:include filename="$(find rasbot_description)/urdf/p3dx_base.urdf.xacro"/>
+
+  <xacro:p3dx_base name="p3dx"/>
+
+</robot>
+```
+
+Save as:
+
+```
+rasbot_description/urdf/p3dx.urdf.xacro
+```
+
+---
+
+# 4. Launching the Robot
+
+To visualize the robot in RViz:
+
+```
+ros2 launch rasbot_description display.launch.py model:=urdf/p3dx.urdf.xacro
 ```
 
 You should see:
 
-- a gray rectangular base  
-- a blue top panel  
-- four black mounting posts  
-
-This is the foundation for the full robot.
+- the red chassis  
+- the black top plate  
+- both correctly aligned  
+- with the correct materials applied  
 
 ---
 
