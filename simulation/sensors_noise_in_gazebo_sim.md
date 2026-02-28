@@ -261,4 +261,4 @@ Launch both and compare the data streams in the GUI.
 
 - [Back to Home](Home)
 - [Before: Sensor in Gazebo](sensors_in_gazebo_sim)
-- [Next: GUi From Scratch](gui_from_scratch)
+- [Next: GUI From Scratch](gui_from_scratch)
