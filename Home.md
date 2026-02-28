@@ -26,11 +26,11 @@ Learn how frames work, how robots understand space, and how to build TF trees.
 Create a complete robot base from scratch using URDF, Xacro, joints, wheels, casters, sensors, and real CAD parts.  
 **→ [Go to URDF Module](Introduction_to_URDF)**
 
-### 🔸 Gazebo Simulation  
+## 🔹 Gazebo Simulation  
 Modern simulation pipeline with sensors, physics, and ROS2 integration.  
 **→ [Go to Gazebo Module](intro_gazebo_sim)**
----
 
+---
 # 🛠️ Coming Soon
 
 These modules will be added progressively:
