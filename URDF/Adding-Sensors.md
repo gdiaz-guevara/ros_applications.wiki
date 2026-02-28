@@ -41,69 +41,82 @@ SonarYellow
 Both sonars are defined inside a single macro:
 
 ```xml
-<xacro:macro name="p3dx_sonars" params="">
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-  <!-- Front sonar -->
-  <link name="front_sonar">
-    <inertial>
-      <mass value="0.0001"/>
-      <origin xyz="0 0 0"/>
-      <inertia ixx="1" iyy="1" izz="1"/>
-    </inertial>
+  <xacro:macro name="p3dx_sonars" params="">
 
-    <visual>
-      <origin xyz="0 0 0"/>
-      <geometry>
-        <mesh filename="package://rasbot_description/meshes/p3dx/front_sonar.stl"/>
-      </geometry>
-      <material name="SonarYellow"/>
-    </visual>
+    <!-- ========================= -->
+    <!-- FRONT SONAR               -->
+    <!-- ========================= -->
+    <link name="front_sonar">
+      <inertial>
+        <mass value="0.0001"/>
+        <origin xyz="0 0 0"/>
+        <inertia ixx="1" ixy="0" ixz="0"
+                 iyy="1" iyz="0"
+                 izz="1"/>
+      </inertial>
 
-    <collision>
-      <origin xyz="0 0 0"/>
-      <geometry>
-        <box size="0.05 0.05 0.05"/>
-      </geometry>
-    </collision>
-  </link>
+      <visual>
+        <origin xyz="0 0 0"/>
+        <geometry>
+          <mesh filename="package://rasbot_description/meshes/p3dx/front_sonar.stl"/>
+        </geometry>
+        <material name="SonarYellow"/>
+      </visual>
 
-  <joint name="base_front_sonar_joint" type="fixed">
-    <origin xyz="-0.198 0 0.208"/>
-    <parent link="base_link"/>
-    <child link="front_sonar"/>
-  </joint>
+      <collision>
+        <origin xyz="0 0 0"/>
+        <geometry>
+          <box size="0.05 0.05 0.05"/>
+        </geometry>
+      </collision>
+    </link>
 
-  <!-- Rear sonar -->
-  <link name="back_sonar">
-    <inertial>
-      <mass value="0.0001"/>
-      <origin xyz="0 0 0"/>
-      <inertia ixx="1" iyy="1" izz="1"/>
-    </inertial>
+    <joint name="base_front_sonar_joint" type="fixed">
+      <origin xyz="-0.198 0 0.208"/>
+      <parent link="base_link"/>
+      <child link="front_sonar"/>
+    </joint>
 
-    <visual>
-      <origin xyz="0 0 0"/>
-      <geometry>
-        <mesh filename="package://rasbot_description/meshes/p3dx/back_sonar.stl"/>
-      </geometry>
-      <material name="SonarYellow"/>
-    </visual>
+    <!-- ========================= -->
+    <!-- BACK SONAR                -->
+    <!-- ========================= -->
+    <link name="back_sonar">
+      <inertial>
+        <mass value="0.0001"/>
+        <origin xyz="0 0 0"/>
+        <inertia ixx="1" ixy="0" ixz="0"
+                 iyy="1" iyz="0"
+                 izz="1"/>
+      </inertial>
 
-    <collision>
-      <origin xyz="0 0 0"/>
-      <geometry>
-        <box size="0.5 0.25 0.05"/>
-      </geometry>
-    </collision>
-  </link>
+      <visual>
+        <origin xyz="0 0 0"/>
+        <geometry>
+          <mesh filename="package://rasbot_description/meshes/p3dx/back_sonar.stl"/>
+        </geometry>
+        <material name="SonarYellow"/>
+      </visual>
 
-  <joint name="base_back_sonar_joint" type="fixed">
-    <origin xyz="0.109 0 0.209"/>
-    <parent link="base_link"/>
-    <child link="back_sonar"/>
-  </joint>
+      <collision>
+        <origin xyz="0 0 0"/>
+        <geometry>
+          <box size="0.5 0.25 0.05"/>
+        </geometry>
+      </collision>
+    </link>
 
-</xacro:macro>
+    <joint name="base_back_sonar_joint" type="fixed">
+      <origin xyz="0.109 0 0.209"/>
+      <parent link="base_link"/>
+      <child link="back_sonar"/>
+    </joint>
+
+  </xacro:macro>
+
+</robot>
 ```
 
 ---
