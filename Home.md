@@ -30,6 +30,10 @@ Create a complete robot base from scratch using URDF, Xacro, joints, wheels, cas
 Modern simulation pipeline with sensors, physics, and ROS2 integration.  
 **→ [Go to Gazebo Module](intro_gazebo_sim)**
 
+## 🔹 ROS 2 GZ Bridge
+Bridge between ROS2 and gz sim to include your robot model in simulation
+**→ [Go to ROS 2 GZ Bridge](ros_gz_bridge)**
+
 ---
 # 🛠️ Coming Soon
 
