@@ -30,7 +30,7 @@ Place this macro inside your robot description package:
 `rasbot_description/urdf/sensors/rplidar_macro.xacro`
 
 Content:
-'''xml
+```xml
     <?xml version="1.0"?>
     <robot xmlns:xacro="http://ros.org/wiki/xacro">
 
@@ -63,7 +63,7 @@ Content:
       </xacro:macro>
 
     </robot>
-'''
+```
 ---
 
 # 2. Instantiating the LiDAR in the P3DX URDF
@@ -74,12 +74,12 @@ Open:
 
 At the bottom (or inside the sensors section), include the macro:
 
-'''xml
+```xml
     <xacro:include filename="$(find rasbot_description)/urdf/sensors/rplidar_macro.xacro"/>
-'''
+```
 
 Now instantiate the LiDAR with **final, fixed values**:
-'''xml
+```xml
     <xacro:rplidar
         name="rplidar"
         parent_link="base_link"
@@ -89,7 +89,7 @@ Now instantiate the LiDAR with **final, fixed values**:
 
         <origin xyz="0.0 0.0 0.047" rpy="0 0 ${pi}"/>
     </xacro:rplidar>
-'''
+```
 
 ### Why this position?
 
@@ -113,7 +113,7 @@ Open:
 `p3dx_gazebo/urdf/p3dx_gz.urdf.xacro`
 
 Inside the `<gazebo>` section, add:
-'''xml
+```xml
     <gazebo reference="rplidar_link">
       <sensor name="sensor_ray_front" type="gpu_lidar">
         <gz_frame_id>rplidar_link</gz_frame_id>
@@ -147,7 +147,7 @@ Inside the `<gazebo>` section, add:
         </lidar>
       </sensor>
     </gazebo>
-'''
+```
 
 ### Notes
 
@@ -165,7 +165,7 @@ Open:
 `p3dx_gazebo/config/bridge_config.yaml`
 
 Add the following entry:
-'''xml
+```xml
 - ros_topic_name: "scan"
   gz_topic_name: "/scan"
   ros_type_name: "sensor_msgs/msg/LaserScan"
@@ -177,7 +177,7 @@ Add the following entry:
   ros_type_name: "sensor_msgs/msg/PointCloud2"
   gz_type_name: "gz.msgs.PointCloudPacked"
   direction: GZ_TO_ROS
-'''
+```
 
 This enables:
 

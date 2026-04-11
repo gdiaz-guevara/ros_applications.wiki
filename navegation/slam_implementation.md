@@ -32,7 +32,7 @@ We will add our own folders.
 
 Inside `ras_navigation/`, create:
 
-'''text
+```text
     ras_navigation/
     ├── CMakeLists.txt
     ├── package.xml
@@ -42,7 +42,7 @@ Inside `ras_navigation/`, create:
     │   ├── slam.launch.py
     └── maps/
         └── (generated maps go here)
-'''
+```
 
 ---
 
@@ -50,7 +50,7 @@ Inside `ras_navigation/`, create:
 
 Replace the default file with:
 
-'''txt
+```txt
     cmake_minimum_required(VERSION 3.8)
     project(ras_navigation)
 
@@ -62,7 +62,7 @@ Replace the default file with:
     )
 
     ament_package()
-'''
+```
 
 This installs all launch files, configs, and maps.
 
@@ -71,7 +71,7 @@ This installs all launch files, configs, and maps.
 # 4. package.xml
 
 Ensure the following dependencies are included:
-'''xml
+```xml
     <package format="3">
       <name>ras_navigation</name>
       <version>0.0.1</version>
@@ -92,7 +92,7 @@ Ensure the following dependencies are included:
       <exec_depend>nav2_lifecycle_manager</exec_depend>
 
     </package>
-'''
+```
 ---
 
 # 5. SLAM Toolbox Configuration (slam.yaml)
@@ -102,7 +102,7 @@ Create:
     ras_navigation/config/slam.yaml
 
 Content:
-'''yaml
+```yaml
 slam_toolbox:
   ros__parameters:
 
@@ -171,7 +171,7 @@ slam_toolbox:
     minimum_angle_penalty: 0.9
     minimum_distance_penalty: 0.5
     use_response_expansion: true
-'''
+```
 ---
 
 # 6. Solver Plugin (Ceres)
@@ -294,7 +294,7 @@ Create:
 
 
 Content:
-'''python
+```python
 
 from ament_index_python.packages import get_package_share_directory
 
@@ -400,7 +400,7 @@ def generate_launch_description():
     ld = LaunchDescription(ARGUMENTS)
     ld.add_action(OpaqueFunction(function=launch_setup))
     return ld
-'''
+```
 ---
 
 # 14. Build the Package
