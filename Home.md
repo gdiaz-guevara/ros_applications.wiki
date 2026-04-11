@@ -31,17 +31,17 @@ Modern simulation pipeline with sensors, physics, and ROS2 integration.
 **→ [Go to Gazebo Module](intro_gazebo_sim)**
 
 ## 🔹 ROS 2 GZ Bridge
-Bridge between ROS2 and gz sim to include your robot model in simulation.
+Bridge between ROS2 and gz sim to include your robot model in simulation.  
 **→ [Go to ROS 2 GZ Bridge](ros_gz_bridge)**
+
+## 🔹SLAM  
+Mapping, localization, and real‑time environment reconstruction.  
+**→ [Go to Gazebo Module](include_lidar_robot)**
 
 ---
 # 🛠️ Coming Soon
 
 These modules will be added progressively:
-
-### 🔸 SLAM  
-Mapping, localization, and real‑time environment reconstruction.  
-**→ Coming soon**
 
 ### 🔸 Navigation 2  
 Path planning, obstacle avoidance, and behavior trees.  
@@ -60,8 +60,8 @@ ros_applications/
 ├── README.md
 ├── learning_tf2_py/
 ├── rasbot_description/
-├── launch/
-└── rviz/
+├── p3dx_gazebo/
+└── ras_navegation//
 ```
 
 Each folder contains code, launch files, and assets used throughout the course.
@@ -76,14 +76,3 @@ Each folder contains code, launch files, and assets used throughout the course.
 - Educators looking for a clean, modular curriculum  
 - Anyone who wants to understand ROS 2 through real applications  
 
----
-
-# 🌟 Start Learning
-
-Begin with the fundamentals:
-
-**→ [Start with TF2](Introduction-to-TF2)**  
-or  
-**→ [Jump into URDF](Introduction_to_URDF)**
-
-Your robot journey starts here.

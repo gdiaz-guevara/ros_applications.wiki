@@ -58,8 +58,14 @@
 - [ROS 2 GZ Bridge Activity](gz-activity)
 
 ---
+## SLAM
+- [Include Lidars on a robot](include_lidar_robot)
+- [SLAM Theory](slam_theory)
+- [SLAM Implementation](slam_implementation)
+- [SLAM Activity](slam_activity)
+
+---
 ## Coming Soon
-- SLAM
 - Navigation
 - MoveIt 2
 
