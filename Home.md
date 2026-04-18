@@ -36,16 +36,16 @@ Bridge between ROS2 and gz sim to include your robot model in simulation.
 
 ## 🔹SLAM  
 Mapping, localization, and real‑time environment reconstruction.  
-**→ [Go to Gazebo Module](include_lidar_robot)**
+**→ [Go to Slam Module](include_lidar_robot)**
+
+### 🔹 Navigation 2  
+Path planning, obstacle avoidance, and behavior trees.
+**→ [Go to Nav Module](nav_overview)**
 
 ---
 # 🛠️ Coming Soon
 
 These modules will be added progressively:
-
-### 🔸 Navigation 2  
-Path planning, obstacle avoidance, and behavior trees.  
-**→ Coming soon**
 
 ### 🔸 MoveIt 2  
 Manipulators, kinematics, planning, and SRDF.  
