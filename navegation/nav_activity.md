@@ -170,9 +170,8 @@ Students must integrate NAV2 into the robot selected for their final project. Th
   - Navigate to goals  
 
 
-============================================================
-SUBMISSION REQUIREMENTS
-============================================================
+## SUBMISSION REQUIREMENTS
+
 
 ACTIVITY 1  
 - Screenshots + short explanation  
