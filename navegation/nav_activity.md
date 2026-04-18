@@ -3,9 +3,7 @@
 This document describes the three graded activities for the NAV2 module.  
 Each activity builds on the previous one and prepares you for full autonomous navigation in your final project robot.
 
-============================================================
-ACTIVITY 1 — TurtleBot Navigation & NAV2 Exploration
-============================================================
+## ACTIVITY 1 — TurtleBot Navigation & NAV2 Exploration
 
 OBJECTIVE  
 Install and run NAV2 using TurtleBot3 or TurtleBot4, explore a map, and experiment with autonomous navigation behaviors.
@@ -100,9 +98,8 @@ Include:
 - What happens when obstacles appear  
 - What happens when the robot gets stuck  
 
-============================================================
-ACTIVITY 2 — NAV2 Documentation + Dynamic Object Following
-============================================================
+
+## ACTIVITY 2 — NAV2 Documentation + Dynamic Object Following
 
 OBJECTIVE  
 Understand NAV2 deeply and implement a dynamic target-following behavior using the official NAV2 tutorial.
@@ -155,9 +152,9 @@ DELIVERABLES:
   - The planner behavior  
   - Limitations of dynamic following  
 
-============================================================
-ACTIVITY 3 — Integrate NAV2 into Your Final Project Robot
-============================================================
+
+## ACTIVITY 3 — Integrate NAV2 into Your Final Project Robot
+
 
 OBJECTIVE  
 Students must integrate NAV2 into the robot selected for their final project. This includes:
