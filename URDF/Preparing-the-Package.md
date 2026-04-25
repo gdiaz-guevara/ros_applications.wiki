@@ -171,19 +171,6 @@ This setup file:
 
 ---
 
-# 5. Testing the Setup
-
-Even without a URDF file, you can test that the launch system works:
-
-```
-ros2 launch rasbot_description display.launch.py
-```
-
-You should see RViz2 open with an empty scene.  
-This confirms that your package is ready for the rest of the module.
-
----
-
 # Navigation
 
 - [Back to Home](Home)  
