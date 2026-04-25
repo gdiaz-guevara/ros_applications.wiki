@@ -42,6 +42,10 @@ Mapping, localization, and real‑time environment reconstruction.
 Path planning, obstacle avoidance, and behavior trees.
 **→ [Go to Nav Module](nav_overview)**
 
+### 🔹 Navigation 2  Outdoor
+Filter Kalman Extended, GPS, NavSat.
+**→ [Go to NavSat Module](nav_sat_concepts)**
+
 ---
 # 🛠️ Coming Soon
 
