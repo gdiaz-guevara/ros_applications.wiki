@@ -104,9 +104,28 @@ The most common problems of the course, grouped by module. Use **Ctrl+F** with t
 | Robot stops near obstacles and does not move | `obstacle_close` / collision reflex acting: check `safe_distance` and `robot_geometry` |
 | Everything shuts down suddenly | The recovery `shutdown` mitigation (e.g., `ros_graph` found a miswired topic) — read the diagnostics |
 
+## ros2_control
+
+See the full table in [ros2_control CLI § 6](ros2_control_cli). The most common ones:
+
+| Symptom | Fix |
+|---------|-----|
+| Spawners die with `Switch controller timed out` | Gazebo started paused: use `-r` in `gz_args` |
+| Robot ignores `/diff_drive_controller/cmd_vel` | It needs `TwistStamped` (teleop: `-p stamped:=true`) |
+| `Resource conflict for controller` | Two controllers want the same command interface → `ros2 control switch_controllers` |
+| Gazebo crashes when loading `gz_ros2_control` | Another workspace in your environment provides `controller_manager`; `ros2 pkg prefix controller_manager` must be `/opt/ros/jazzy` |
+
 ---
 
 Didn't find your problem? Search the error on https://robotics.stackexchange.com (tag `ros2`) or the Nav2 / Gazebo GitHub issues — and tell your instructor so it can be added here.
+
+---
+
+⬅️ Back to [🏠 Home](Home)
+
+---
+
+⬅️ Back to [🏠 Home](Home)
 
 ---
 

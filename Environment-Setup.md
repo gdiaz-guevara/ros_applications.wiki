@@ -50,7 +50,9 @@ sudo apt install -y \
   ros-jazzy-teleop-twist-keyboard \
   ros-jazzy-slam-toolbox \
   ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
-  ros-jazzy-robot-localization
+  ros-jazzy-robot-localization \
+  ros-jazzy-ros2-control ros-jazzy-ros2-controllers ros-jazzy-gz-ros2-control \
+  ros-jazzy-ros2-controllers-test-nodes
 ```
 
 | Package | Used in |
@@ -62,6 +64,7 @@ sudo apt install -y \
 | `slam_toolbox` | Module 5 — SLAM |
 | `navigation2`, `nav2_bringup` | Modules 6–7 — Nav2 |
 | `robot_localization` | Module 7 — EKF + GPS |
+| `ros2_control`, `ros2_controllers`, `gz_ros2_control`, `ros2_controllers_test_nodes` | Module 9 — ros2_control |
 
 ✅ **Checkpoint**
 

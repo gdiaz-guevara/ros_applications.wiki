@@ -23,12 +23,14 @@ flowchart LR
     F --> G["6. Nav2 (P3DX)"]
     G --> H["7. Outdoor Nav (GPS)"]
     H --> I["8. Jackal + EasyNav"]
+    I --> J["9. ros2_control"]
 ```
 
 | Robot | Navigation framework | Modules |
 |-------|----------------------|---------|
 | 🤖 Pioneer 3‑DX | **Nav2** | 2 → 7 |
 | 🚙 Clearpath Jackal | **EasyNav** | 8 |
+| 🤖 NAO humanoid, P3DX, Jackal | **ros2_control** (industrial control) | 9 |
 
 ---
 
@@ -45,6 +47,7 @@ flowchart LR
 | 6 | **Nav2** | Autonomous navigation on your map with AMCL + Nav2 | [Nav2 Overview](nav_overview) | [Nav2 Activity](nav_activity) |
 | 7 | **Outdoor Navigation** | GPS + IMU fusion with a dual EKF and GPS waypoint following | [NavSat Concepts](nav_sat_concepts) | [Outdoor Activity](nav_sat_activity) |
 | 8 | **Jackal + EasyNav** | A modular robot description and launch design; EasyNav indoor (AMCL / MH‑AMCL) and outdoor 3D navigation | [Jackal Description](jackal_description) · [EasyNav Overview](easynav_overview) | [EasyNav Activity](easynav_activity) |
+| 9 | **ros2_control (Industrial robotics)** | Controller manager, hardware interfaces, NAO humanoid with trajectory controllers, `diff_drive_controller`, a C++ hardware plugin | [ros2_control Overview](ros2_control_overview) | [ros2_control Activity](ros2_control_activity) |
 | 🔸 | **MoveIt 2** | Manipulators, kinematics, planning | *Coming soon* | — |
 
 > 🆘 Stuck? Check the **[Troubleshooting & FAQ](Troubleshooting)** page — it collects the most common errors of the course and how to fix them.
@@ -77,7 +80,10 @@ ros_applications/
 ├── p3dx_gazebo/           # Modules 4–5 — Gazebo worlds, bridge, launch files
 ├── jackal_description/    # Module 8 — Jackal URDF/Xacro + meshes
 ├── jackal_gazebo/         # Module 8 — modular launch, worlds (house, excavation...), models
-└── ras_navigation/        # Modules 5–8 — SLAM, Nav2 (P3DX) and EasyNav (Jackal) configs
+├── ras_navigation/        # Modules 5–8 — SLAM, Nav2 (P3DX) and EasyNav (Jackal) configs
+├── nao_gz_controller/     # Module 9 — NAO humanoid with ros2_control
+├── p3dx_ros2_control/     # Module 9 — P3DX with diff_drive_controller (Gazebo + mock)
+└── my_robot_hardware/     # Module 9 — minimal C++ hardware interface plugin
 ```
 
 > 💡 You are expected to **build these packages yourself** following the wiki. Use the repository to compare your work, and to download assets you cannot create by hand (the **meshes** of the robot and the **turtlebot3_world** model).

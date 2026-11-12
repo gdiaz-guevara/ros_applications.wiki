@@ -118,4 +118,4 @@ Measure for each: time to goal, path length (`ros2 bag record /odom`), minimum d
 
 | ⬅️ Previous | Module | Next ➡️ |
 |:--|:--:|--:|
-| [Outdoor: 3D NavMap](easynav_outdoor) | [8 · Jackal + EasyNav](jackal_description) | [🏠 Home](Home) |
+| [Outdoor: 3D NavMap](easynav_outdoor) | [8 · Jackal + EasyNav](jackal_description) | **Next module:** [ros2_control Overview](ros2_control_overview) |

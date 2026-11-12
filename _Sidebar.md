@@ -100,6 +100,17 @@
 - 📝 [Activity](easynav_activity)
 </details>
 
+<details>
+<summary><b>9 · ros2_control (Industrial)</b></summary>
+
+- [Overview](ros2_control_overview)
+- [CLI & Tools](ros2_control_cli)
+- [Example: NAO Humanoid](ros2_control_nao)
+- [Example: P3DX Diff Drive](ros2_control_diff_drive)
+- [Hardware Interface](ros2_control_hardware)
+- 📝 [Activity](ros2_control_activity)
+</details>
+
 ---
 🆘 [Troubleshooting & FAQ](Troubleshooting)
 🔸 MoveIt 2 — *coming soon*
