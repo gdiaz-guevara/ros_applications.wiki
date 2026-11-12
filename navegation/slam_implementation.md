@@ -1,107 +1,88 @@
-# ras_navigation — Navigation & SLAM Configuration Package
+🏠 [Home](Home) › [5 · SLAM](include_lidar_robot) › **SLAM Implementation**
 
-This package contains all navigation-related configuration for the P3DX robot, including:
+# SLAM Implementation — the `ras_navigation` package
 
-- SLAM Toolbox configuration  
-- Nav2 configuration  
-- Launch files for mapping, localization, and navigation  
-- Map files and costmap parameters  
+This page creates the package that will hold **all** navigation configuration of the P3DX (SLAM now, Nav2 and GPS later), configures **SLAM Toolbox**, and walks you through building and saving your first map.
 
-The package is built using **ament_cmake** to maintain consistency with the rest of the course and avoid Python packaging overhead.
-
----
-
-# 1. Package Creation
-
-Create the package:
-
-    ros2 pkg create ras_navigation --build-type ament_cmake
-
-This generates:
-
-- CMakeLists.txt  
-- package.xml  
-- src/ (unused)  
-- include/ (unused)  
-
-We will add our own folders.
+```mermaid
+flowchart LR
+    G["Gazebo<br/>turtlebot3_world"] -- "/scan, /odom, /tf, /clock" --> ST["SLAM Toolbox<br/>(async)"]
+    T["teleop_twist_keyboard"] -- "/cmd_vel" --> G
+    ST -- "/map + TF map→odom" --> RV["RViz2"]
+    ST -- "/map" --> MS["map_saver_cli"] --> F["my_map.pgm + my_map.yaml"]
+```
 
 ---
 
-# 2. Folder Structure
+# 1. Create the package
 
-Inside `ras_navigation/`, create:
+```bash
+cd ~/ras_ws/src
+ros2 pkg create ras_navigation --build-type ament_cmake
+cd ras_navigation
+rm -rf include src
+mkdir -p config launch maps rviz
+touch maps/.gitkeep
+```
 
 ```text
-    ras_navigation/
-    ├── CMakeLists.txt
-    ├── package.xml
-    ├── config/
-    │   ├── slam.yaml
-    ├── launch/
-    │   ├── slam.launch.py
-    └── maps/
-        └── (generated maps go here)
+ras_navigation/
+├── CMakeLists.txt
+├── package.xml
+├── config/slam.yaml
+├── launch/slam.launch.py
+├── maps/          ← your saved maps
+└── rviz/slam.rviz
 ```
 
----
+## CMakeLists.txt
 
-# 3. CMakeLists.txt
+```cmake
+cmake_minimum_required(VERSION 3.8)
+project(ras_navigation)
 
-Replace the default file with:
+find_package(ament_cmake REQUIRED)
 
-```txt
-    cmake_minimum_required(VERSION 3.8)
-    project(ras_navigation)
+install(
+  DIRECTORY launch config maps rviz
+  DESTINATION share/${PROJECT_NAME}
+)
 
-    find_package(ament_cmake REQUIRED)
-
-    install(
-      DIRECTORY launch config maps
-      DESTINATION share/${PROJECT_NAME}
-    )
-
-    ament_package()
+ament_package()
 ```
 
-This installs all launch files, configs, and maps.
+## package.xml
 
----
+Add before `<export>`:
 
-# 4. package.xml
-
-Ensure the following dependencies are included:
 ```xml
-    <package format="3">
-      <name>ras_navigation</name>
-      <version>0.0.1</version>
-      <description>Navigation and SLAM configuration for the P3DX robot</description>
-
-      <maintainer email="gabriel@example.com">Gabriel</maintainer>
-      <license>Apache-2.0</license>
-
-      <buildtool_depend>ament_cmake</buildtool_depend>
-
-      <exec_depend>slam_toolbox</exec_depend>
-      <exec_depend>nav2_bringup</exec_depend>
-      <exec_depend>nav2_costmap_2d</exec_depend>
-      <exec_depend>nav2_controller</exec_depend>
-      <exec_depend>nav2_planner</exec_depend>
-      <exec_depend>nav2_bt_navigator</exec_depend>
-      <exec_depend>nav2_map_server</exec_depend>
-      <exec_depend>nav2_lifecycle_manager</exec_depend>
-
-    </package>
+<exec_depend>slam_toolbox</exec_depend>
+<exec_depend>nav2_common</exec_depend>
+<exec_depend>nav2_bringup</exec_depend>
+<exec_depend>nav2_map_server</exec_depend>
+<exec_depend>robot_localization</exec_depend>
+<exec_depend>rviz2</exec_depend>
 ```
+
 ---
 
-# 5. SLAM Toolbox Configuration (slam.yaml)
+# 2. The mapping world: `turtlebot3_world`
 
-Create:
+An empty world produces an empty map. We use the classic **TurtleBot3 world** (hexagonal arena with pillars). Copy the model and the world from the course repository into `p3dx_gazebo`:
 
-    ras_navigation/config/slam.yaml
+```bash
+cp -r ~/ros_applications/p3dx_gazebo/models/turtlebot3_world ~/ras_ws/src/p3dx_gazebo/models/
+cp ~/ros_applications/p3dx_gazebo/worlds/turtlebot3_world.sdf ~/ras_ws/src/p3dx_gazebo/worlds/
+```
 
-Content:
+The world includes the arena with `<uri>model://turtlebot3_world</uri>`; our launch file already adds `p3dx_gazebo/models` to `GZ_SIM_RESOURCE_PATH`, so Gazebo finds it.
+
+![P3DX in the turtlebot3_world](images/slam/turtlebot3_world_gazebo.png)
+
+---
+
+# 3. SLAM Toolbox configuration — `config/slam.yaml`
+
 ```yaml
 slam_toolbox:
   ros__parameters:
@@ -172,6 +153,9 @@ slam_toolbox:
     minimum_distance_penalty: 0.5
     use_response_expansion: true
 ```
+
+> ⚠️ The top‑level key `slam_toolbox:` must match the **node name**. SLAM Toolbox's launch files start a node called `slam_toolbox`.
+
 ---
 
 # 6. Solver Plugin (Ceres)
@@ -240,7 +224,7 @@ These parameters affect how well the robot tracks its motion between scans.
 
 Loop closure detects when the robot revisits a known place.
 
-- **do_loop_closing**: enables loop closure  
+- **do_loop_closing**: enables loop closure (it is `false` in this file to keep the first maps simple — set it to `true` once mapping works and compare!)  
 - **loop_search_maximum_distance**: search radius for candidates  
 - **loop_match_minimum_chain_size**: minimum number of scans to match  
 - **loop_match_maximum_variance_coarse**: coarse match threshold  
@@ -286,16 +270,11 @@ These parameters help SLAM Toolbox avoid incorrect scan alignments.
 
 ---
 
-# 13. SLAM Launch File (slam.launch.py)
+# 13. SLAM launch file — `launch/slam.launch.py`
 
-Create:
+This launch file wraps the official SLAM Toolbox launch files and adds two features: **synchronous / asynchronous** mode (`sync:=true|false`) and **namespaces** (for multi‑robot setups, used later).
 
-    ras_navigation/launch/slam.launch.py
-
-
-Content:
 ```python
-
 from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription
@@ -312,7 +291,7 @@ from launch_ros.actions import PushRosNamespace, SetRemap
 
 from nav2_common.launch import RewrittenYaml
 
-pkg_turtlebot4_navigation = get_package_share_directory('ras_navigation')
+pkg_ras_navigation = get_package_share_directory('ras_navigation')
 pkg_slam_toolbox = get_package_share_directory('slam_toolbox')
 
 ARGUMENTS = [
@@ -331,7 +310,7 @@ ARGUMENTS = [
                           choices=['true', 'false'],
                           description='Enable bond connection during node activation'),
     DeclareLaunchArgument('params',
-                          default_value=PathJoinSubstitution([pkg_turtlebot4_navigation, 'config', 'slam.yaml']),  # noqa: E501
+                          default_value=PathJoinSubstitution([pkg_ras_navigation, 'config', 'slam.yaml']),  # noqa: E501
                           description='Path to the SLAM Toolbox configuration file')
 ]
 
@@ -401,18 +380,190 @@ def generate_launch_description():
     ld.add_action(OpaqueFunction(function=launch_setup))
     return ld
 ```
+
+| Argument | Default | Meaning |
+|----------|---------|---------|
+| `use_sim_time` | `true` | Use Gazebo's clock |
+| `sync` | `false` | `false` = async (processes the latest scan, never falls behind — recommended); `true` = sync (processes every scan, can lag) |
+| `params` | `config/slam.yaml` | Parameter file |
+| `namespace` | `''` | Robot namespace |
+
+`RewrittenYaml` (from `nav2_common`) rewrites the YAML on the fly to add the namespace to `map_name` and `scan_topic`.
+
 ---
 
-# 14. Build the Package
+# 14. RViz configuration — `rviz/slam.rviz`
 
-Inside your workspace:
+Save this file so you don't have to configure RViz by hand every time (Map, RobotModel, LaserScan, TF; top‑down view):
 
-    colcon build --packages-select ras_navigation
-    source install/setup.bash
+<details>
+<summary><b>📄 slam.rviz (click to expand)</b></summary>
+
+```yaml
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Tool Properties
+    Name: Tool Properties
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Enabled: true
+      Name: Grid
+      Reference Frame: <Fixed Frame>
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Map
+      Alpha: 0.8
+      Color Scheme: map
+      Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Value: /map
+    - Class: rviz_default_plugins/RobotModel
+      Enabled: true
+      Name: RobotModel
+      Description Source: Topic
+      Description Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Value: /robot_description
+    - Class: rviz_default_plugins/LaserScan
+      Enabled: true
+      Name: LaserScan
+      Color Transformer: FlatColor
+      Color: 255; 0; 0
+      Size (m): 0.05
+      Style: Flat Squares
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Best Effort
+        Value: /scan
+    - Class: rviz_default_plugins/TF
+      Enabled: true
+      Name: TF
+      Marker Scale: 0.4
+      Show Names: false
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: map
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic:
+        Value: /initialpose
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 80
+      X: 0
+      Y: 0
+    Saved: ~
+Window Geometry:
+  Height: 800
+  Width: 1200
+```
+
+</details>
+
 ---
 
-# Navigation
+# 15. Build
 
-- [Back to Home](Home)
-- [Before: SLAM Theory](slam_theory)
-- [Next: Odom Plugin](odom_plugin)
+```bash
+cd ~/ras_ws
+colcon build --symlink-install
+source install/setup.bash
+```
+
+---
+
+# 16. 🗺️ Build your first map (step by step)
+
+**Terminal 1 — simulation** (robot spawned inside the arena):
+
+```bash
+ros2 launch p3dx_gazebo p3dx_gz.launch.py world_name:=turtlebot3_world.sdf initial_pose_x:=-2.0 initial_pose_y:=-0.5
+```
+
+**Terminal 2 — SLAM**:
+
+```bash
+ros2 launch ras_navigation slam.launch.py
+```
+
+**Terminal 3 — RViz**:
+
+```bash
+rviz2 -d ~/ras_ws/install/ras_navigation/share/ras_navigation/rviz/slam.rviz --ros-args -p use_sim_time:=true
+```
+
+**Terminal 4 — drive** (keep this terminal focused; use low speed: press `z` a few times):
+
+```bash
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+```
+
+✅ **Checkpoint** — after a few seconds a gray/black map appears in RViz around the robot. Drive slowly through the whole arena, around the pillars. The result should look like this:
+
+![Map built with SLAM Toolbox](images/slam/slam_map_rviz.png)
+
+> 💡 Mapping tips: drive **slowly** (≤ 0.25 m/s), avoid spinning in place quickly, pass close to the walls, and **return to the starting area** at the end so the map closes on itself.
+
+**Terminal 5 — save the map** (while SLAM is still running):
+
+```bash
+cd ~/ras_ws/src/ras_navigation/maps
+ros2 run nav2_map_server map_saver_cli -f my_map --ros-args -p use_sim_time:=true
+```
+
+You get two files:
+
+| File | Content |
+|------|---------|
+| `my_map.pgm` | The image: white = free, black = occupied, gray = unknown |
+| `my_map.yaml` | Metadata: resolution (m/pixel), origin, thresholds |
+
+```yaml
+image: my_map.pgm
+mode: trinary
+resolution: 0.050
+origin: [-0.955, -2.176, 0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196
+```
+
+Rebuild (`colcon build`) so the map is installed — you will use it with Nav2.
+
+---
+
+# 17. Troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| No map in RViz | Fixed Frame must be `map`; check `ros2 topic echo /map --once --field info` |
+| `Message Filter dropping message: frame 'rplidar_link'` | TF missing: check `ros2 run tf2_ros tf2_echo odom rplidar_link` |
+| Map is smeared / walls doubled | Odometry is poor → see [Better Odometry](odom_plugin); drive slower |
+| SLAM node does not start | Is `slam_toolbox` installed? Is the YAML key `slam_toolbox:`? |
+| Nothing happens when driving | `use_sim_time` mismatch: all nodes must use sim time |
+
+---
+
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [SLAM Theory](slam_theory) | [5 · SLAM](include_lidar_robot) | [Better Odometry](odom_plugin) |

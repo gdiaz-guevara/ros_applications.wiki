@@ -1,217 +1,113 @@
-# Activity — LIDAR Integration & Multi‑SLAM Navigation (ROS 2 Jazzy)
+🏠 [Home](Home) › [5 · SLAM](include_lidar_robot) › **SLAM Activity**
 
-This activity extends the URDF modeling exercises from Activity 4 and Activity 5.  
-Students will integrate LIDAR sensors into their robots, generate point clouds, and implement multiple SLAM algorithms inside a navigation package.
+# 📝 Activity — LiDAR Integration & Multi‑SLAM (ROS 2 Jazzy)
 
-The goal is to practice:
-- URDF sensor integration  
-- Point cloud and scan visualization  
-- SLAM algorithms in ROS 2 Jazzy  
-- Navigation package creation  
-- Multi‑SLAM evaluation  
+This activity extends your URDF/Gazebo work: you will put LiDARs on **your own robots**, compare SLAM configurations on the P3DX, and integrate a **second SLAM algorithm** in your navigation package.
+
+Parts 1–3 are **required**; ⭐ parts are bonus.
 
 ---
 
-# Part 1 — Activity 4 Extension: Add a LIDAR to the 6‑DOF Robotic Arm
+# Part 1 — Tune SLAM Toolbox on the P3DX (warm‑up)
 
-In Activity 4, you modeled a 6‑DOF robotic arm.  
-Now you must **add a LIDAR sensor** to the arm to generate a point cloud of the robot’s workspace.
+Using the setup of [SLAM Implementation](slam_implementation), build **three maps** of `turtlebot3_world` and compare them:
 
-## Requirements
+| Map | Configuration |
+|-----|---------------|
+| A | `slam.yaml` as given (`do_loop_closing: false`), DiffDrive odometry |
+| B | Same, but with **OdometryPublisher** ([Better Odometry](odom_plugin)) |
+| C | B + `do_loop_closing: true` |
 
-1. Add a LIDAR to the URDF of the arm.
-   - You may use a 2D LIDAR (RPLIDAR A2/A3, Hokuyo) or a 3D LIDAR (Velodyne, Ouster).
-   - The sensor may be mounted on:
-     - the wrist  
-     - the end‑effector  
-     - or the base of the arm  
+For each map: drive the **same route** (two laps around the arena), save it with `map_saver_cli`, and include the `.pgm` in your report.
 
-2. The LIDAR must publish:
-   - `/scan` for 2D LIDAR  
-   - `/points` or `/points_raw` for 3D LIDAR  
-
-3. Visualize the sensor data in RViz2.
-
-4. The LIDAR in this part is **not used for SLAM**.  
-   It is only for:
-   - workspace perception  
-   - point cloud visualization  
-   - sensor integration practice  
-
----
-# Part 2a — Activity 5 Extension: Junior‑2 Mobile Robot (Option A)
-
-Create a new package:
-
-    ros2 pkg create <your_robot>_navigation --build-type ament_cmake
-
-This package must include:
-
-- SLAM configuration  
-- Navigation launch files  
-- Map files  
-- Parameter files  
-- TF and topic remapping if needed  
-
-You must include **two SLAM algorithms**:
+**Answer:** Which map has the straightest walls? Did loop closure visibly correct anything? What happens to the TF `map → odom` (`ros2 run tf2_ros tf2_echo map odom`) when a loop closes?
 
 ---
 
-## SLAM Algorithm 1 (Mandatory): SLAM Toolbox
+# Part 2 — LiDAR on the 6‑DOF arm (Activity 4 extension)
 
-You must include the SLAM Toolbox configuration and launch file developed in class.
+Add a LiDAR to the arm you modeled in [URDF Activity 4](Activity-urdf):
 
-Requirements:
+1. Mount a 2D LiDAR (RPLIDAR, Hokuyo) **or** a 3D LiDAR (VLP‑16: `vertical/samples` = 16, ±15°) on the wrist, end‑effector or arm base.
+2. Simulate it in Gazebo (`gpu_lidar`) and bridge it:
+   - 2D → `/arm/scan` (`sensor_msgs/LaserScan`)
+   - 3D → `/arm/points` (`sensor_msgs/PointCloud2`, gz type `gz.msgs.PointCloudPacked`)
+3. Visualize the data in RViz2 while you move the arm joints.
 
-- `slam.config`  
-- `slam.launch.py`  
-- Working `/scan` topic  
-- Working TF tree (`map → odom → base_link → laser`)  
-- Ability to generate a map  
-
----
-
-## SLAM Algorithm 2 (Mandatory): Choose ONE Additional SLAM System
-
-You must integrate **one** of the following SLAM algorithms into your navigation package.
-
-Each option includes the official repository link.
+This LiDAR is **not used for SLAM** — it is for workspace perception and practice with sensor integration.
 
 ---
 
-### Option A — Cartographer (2D/3D SLAM)
+# Part 3 — Junior 2 project: navigation package with two SLAM algorithms
 
-Cartographer is a real‑time SLAM system developed by Google.
+## Option A — Mobile robot
 
-Repository (ROS 2 Jazzy, TurtleBot3 example):  
-https://github.com/ROBOTIS-GIT/turtlebot3/tree/jazzy/turtlebot3_cartographer
+Create `<team>_navigation` (same structure as `ras_navigation`) with:
 
-Requirements:
-- Use your robot’s `/scan` topic  
-- Provide a `cartographer.lua` configuration  
-- Provide a `cartographer.launch.py` file  
-- Generate a 2D map  
+### SLAM 1 (mandatory): SLAM Toolbox
 
----
+- `config/slam.yaml` adapted to your frames and topics
+- `launch/slam.launch.py`
+- working `/scan` and TF tree `map → odom → base_link → <lidar>_link`
+- a saved map of a world **you** built (e.g., the room of [Worlds & Terrain](create_world_and_terrain))
 
-### Option B — ORB‑SLAM3 (Visual SLAM)
+### SLAM 2 (mandatory): choose ONE
 
-ORB‑SLAM3 requires a **RGB‑D camera**.  
-You must add a camera to your robot URDF.
+| Option | Algorithm | Sensors needed | Reference |
+|--------|-----------|----------------|-----------|
+| A | **Cartographer** (Google, 2D/3D) | 2D LiDAR (+ IMU optional) | https://github.com/ROBOTIS-GIT/turtlebot3/tree/jazzy/turtlebot3_cartographer · `sudo apt install ros-jazzy-cartographer-ros` |
+| B | **RTAB‑Map** (RGB‑D / LiDAR) | RGB‑D camera **or** 3D LiDAR | https://github.com/introlab/rtabmap_ros · `sudo apt install ros-jazzy-rtabmap-ros` |
+| C | **ORB‑SLAM3** (visual) | RGB‑D camera | https://github.com/Mechazo11/ros2_orb_slam3 (build from source, advanced) |
 
-Repository:  
-https://github.com/Mechazo11/ros2_orb_slam3
+Requirements for SLAM 2: its configuration file (`cartographer.lua`, RTAB‑Map params…), its launch file, a generated map (2D or 3D) and an RViz configuration.
 
-Requirements:
-- Add a RGB‑D camera to your robot  
-- Publish `/camera/color/image_raw` and `/camera/depth/image_raw`  
-- Run ORB‑SLAM3 in RGB‑D mode  
-- Visualize the pose graph in RViz2  
+> 💡 Cameras for options B/C: add a `rgbd_camera` sensor to your robot ([Sensors § 6](sensors_in_gazebo_sim)) and bridge `/camera/image`, `/camera/depth_image` and `/camera/camera_info`.
 
----
+## Option B — Robotic arm (workspace mapping)
 
-### Option C — RTAB‑Map (RGB‑D / LiDAR SLAM)
+The arm does not navigate; it **moves the sensors** and the algorithm reconstructs the workspace (used in object scanning, bin picking, inspection).
 
-RTAB‑Map supports:
-- RGB‑D SLAM  
-- LiDAR SLAM  
-- Multi‑modal fusion  
-
-Repository:  
-https://github.com/introlab/rtabmap_ros
-
-Requirements:
-- Add either a RGB‑D camera or a 3D LIDAR  
-- Launch `rtabmap.launch.py`  
-- Generate a 3D map or 2D projection  
-- Visualize the graph and map in RViz2  
+1. Sensor configuration — choose one:
+   - ✔ **2D LiDAR + RGB‑D camera** (recommended) → RTAB‑Map RGB‑D
+   - ✔ **3D LiDAR + color camera** → RTAB‑Map LiDAR mode
+2. Mount the sensors on the wrist or end‑effector.
+3. Program a **scanning trajectory** (arc, grid sweep or circle) with JointPositionControllers.
+4. Reconstruct the workspace and show it in RViz2 together with the arm motion and TF.
 
 ---
 
-# Part 2B — Activity 5 Option B: Robotic Arm (Workspace SLAM)
+# ⭐ Bonus
 
-If you chose **Option B — Robotic Arm** in Activity 5, you must perform **workspace SLAM**.
-
-The arm does not navigate; instead, it **moves the sensors**, and the SLAM algorithm reconstructs the environment around the arm.
-
-This technique is commonly used in:
-- workspace calibration  
-- object scanning  
-- bin‑picking perception  
-- industrial inspection  
+- **Sync vs async** — map the same route with `sync:=true` and `sync:=false`; compare CPU usage (`top`) and map quality.
+- **Localization mode** — use SLAM Toolbox in `mode: localization` with a serialized map (`/slam_toolbox/serialize_map` service) and report how well the robot relocalizes.
+- **Multi‑robot** — spawn two P3DX with different `entity` names and namespaces and map with both (hint: the `namespace` argument of `slam.launch.py`).
 
 ---
 
-## Valid Sensor Configurations
+# Deliverables
 
-You must select ONE of the following:
-
-### ✔ Configuration A — 2D LIDAR + RGB‑D Camera (Recommended)
-Supports:
-- SLAM Toolbox  
-- Cartographer 2D  
-- ORB‑SLAM3 (RGB‑D)  
-- RTAB‑Map (RGB‑D)  
-
-### ✔ Configuration B — 3D LIDAR + Color Camera
-Supports:
-- Cartographer 3D  
-- RTAB‑Map (LiDAR mode)  
-
-### ❌ Not allowed:
-- Only 2D LIDAR  
-- Only RGB camera  
-- Only 3D LIDAR  
-
----
-
-## Requirements for Option B
-
-1. Add the chosen sensor configuration to the URDF.
-2. Mount the sensors on the **wrist** or **end‑effector**.
-3. Create a **scanning trajectory** for the arm:
-   - Arc motion  
-   - Grid sweep  
-   - Circular scan  
-4. Run SLAM to reconstruct the workspace.
-5. Visualize in RViz2:
-   - LIDAR scans  
-   - RGB‑D images (if applicable)  
-   - SLAM map  
-   - TF tree  
-   - Arm motion  
-
----
-
-
-# Part 3 — Deliverables
-
-Each team must submit:
-
-1. Updated URDF with:
-   - LIDAR for the arm  
-   - LIDAR for the mobile robot (you can have 2 Lidar's for 3D SLAM) 
-   - RGB‑D camera (if using ORB‑SLAM3 or RTAB‑Map)  
-
+1. URDF/xacro updates (arm LiDAR, mobile robot LiDAR, cameras if used)
 2. Navigation package:
-   - `<robot>_navigation/launch/slam.launch.py`
-   - `<robot>_navigation/launch/cartographer.launch.py` or equivalent  
-   - `<robot>_navigation/config/slam.config`
-   - `<robot>_navigation/config/cartographer.lua` or equivalent  
+   - `launch/slam.launch.py` + `config/slam.yaml`
+   - launch + config of your second SLAM
+   - saved maps
+3. RViz2 configuration files
+4. Report: Part 1 table and answers, screenshots of every map
+5. **Demo video (2–4 min):** robot moving, SLAM running, map growing
 
-3. RViz2 configuration showing:
-   - LIDAR scans  
-   - Point clouds  
-   - SLAM map  
-   - TF tree  
+# Evaluation
 
-4. A short demo video showing:
-   - Robot moving  
-   - SLAM running  
-   - Map being generated  
+| Criterion | Points |
+|-----------|--------|
+| Part 1 — three maps + analysis | 20 |
+| Part 2 — LiDAR on the arm, visualized | 15 |
+| Part 3 — SLAM Toolbox on your robot | 25 |
+| Part 3 — second SLAM algorithm working | 30 |
+| Video and report | 10 |
+| ⭐ Each bonus | +5 |
+
 ---
 
-# Navigation
-
-- [Back to Home](Home)
-- [Before: SLAM Implementation](slam_implementation)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Better Odometry](odom_plugin) | [5 · SLAM](include_lidar_robot) | **Next module:** [Nav2 Overview](nav_overview) |

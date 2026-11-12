@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [5 · SLAM](include_lidar_robot) › **SLAM Theory**
+
 # SLAM Theory — Simultaneous Localization and Mapping
 
 This document provides a complete theoretical foundation for SLAM (Simultaneous Localization and Mapping).  
@@ -70,8 +72,17 @@ Tasks include:
 - Error minimization  
 
 The back-end produces:
-- A globally consistent map  
-- A corrected trajectory  
+- A globally consistent map
+- A corrected trajectory
+
+```mermaid
+flowchart LR
+    S["/scan"] --> FE["Front-end<br/>scan matching"]
+    O["/odom + TF"] --> FE
+    FE -- "pose constraints" --> BE["Back-end<br/>pose graph + loop closure<br/>(Ceres optimizer)"]
+    BE --> M["/map<br/>(occupancy grid)"]
+    BE --> T["TF map → odom"]
+```
 
 ---
 
@@ -136,6 +147,14 @@ Represents the SLAM problem as a graph:
 - Edges = constraints (odometry, scan matching, loop closures)  
 
 Optimization solves for the configuration of poses that best satisfies all constraints.
+
+```mermaid
+flowchart LR
+    x0((x0)) -- odom --> x1((x1)) -- odom --> x2((x2)) -- odom --> x3((x3)) -- odom --> x4((x4))
+    x4 -. "loop closure<br/>(same place as x0)" .-> x0
+```
+
+Each circle is a robot pose (a *node*); each arrow is a measured relative motion (an *edge*). Odometry edges accumulate error; when the robot recognizes a place it saw before, a **loop‑closure** edge is added and the optimizer bends the whole trajectory to satisfy it, removing the accumulated drift.
 
 ---
 
@@ -216,11 +235,20 @@ A functional SLAM system in ROS 2 requires:
 - `/tf` and `/tf_static` — transforms  
 - `/odom` — odometry  
 
-## 9.2 Essential Frames
-- `map`  
-- `odom`  
-- `base_link`  
-- `laser_frame`  
+## 9.2 Essential Frames — and who publishes them
+
+```mermaid
+flowchart LR
+    map -- "SLAM Toolbox" --> odom -- "Gazebo DiffDrive / OdometryPublisher<br/>(real robot: wheel encoders)" --> base_link -- "robot_state_publisher (URDF)" --> rplidar_link
+```
+
+| Transform | Publisher | Behavior |
+|-----------|-----------|----------|
+| `map → odom` | SLAM Toolbox | Jumps when the map is corrected (loop closure) |
+| `odom → base_link` | Odometry | Smooth and continuous, but drifts |
+| `base_link → rplidar_link` | robot_state_publisher | Fixed (from the URDF) |
+
+> 💡 Why not `map → base_link` directly? Because `base_link` would then have two parents (odometry *and* SLAM). REP‑105 solves it with this chain: SLAM corrects the **drift** by moving `odom` inside `map`, while odometry keeps the robot motion smooth.
 
 ## 9.3 Essential Tools
 - RViz2  
@@ -243,8 +271,8 @@ SLAM Toolbox provides a robust 2D SLAM solution for ROS 2 and is ideal for teach
 
 This theoretical foundation prepares students to implement SLAM on the P3DX robot using ROS 2 and Gazebo.
 
-# Navigation
+---
 
-- [Back to Home](Home)
-- [Before: Include Lidars on a robot](include_lidar_robot)
-- [Next: SLAM Implementation](slam_implementation)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Adding a LiDAR](include_lidar_robot) | [5 · SLAM](include_lidar_robot) | [SLAM Implementation](slam_implementation) |
