@@ -1,75 +1,105 @@
-# ROS Applications — Wiki
+### [🏠 Home](Home)
+**[0 · Environment Setup](Environment-Setup)**
 
-## TF2
+<details>
+<summary><b>1 · TF2</b></summary>
+
 - [Introduction to TF2](Introduction-to-TF2)
-- Broadcasting
-  - [Static Transform Broadcaster](Static-Transform-Broadcaster)
-  - [Dynamic Transform Broadcaster](Dynamic-Transform-Broadcaster)
-- Listening
-  - [TF2 Listener](TF2-Listener)
-- Frames
-  - [Static Frame](Static-Frame)
-  - [Dynamic Frame](Dynamic-Frame)
-- [TF2 Summary](TF2-Summary)
-- [Activity](TF2-Activity)
+- [Static Broadcaster](Static-Transform-Broadcaster)
+- [Dynamic Broadcaster](Dynamic-Transform-Broadcaster)
+- [TF2 Listener](TF2-Listener)
+- [Adding a Static Frame](Static-Frame)
+- [Adding a Dynamic Frame](Dynamic-Frame)
+- [Summary](TF2-Summary)
+- 📝 [Activity](TF2-Activity)
+</details>
 
----
+<details>
+<summary><b>2 · URDF & Xacro</b></summary>
 
-## URDF
-- [Introduction to URDF](Introduction_to_URDF)
-- Foundations
-  - [Preparing the Package](Preparing-the-Package)
-  - [Core Concepts](Core-Concepts)
-- Modeling
-  - [Creating Basic Objects](Creating-Basic-Objects)
-  - [Multiple Shapes](Multiple-Shapes)
-  - [Origins](Origins)
-  - [Materials](Materials)
-  - [Collision Geometry](Collision-Geometry)
-  - [Inertial Models](Inertial-Models)
-- Xacro & Structure
-  - [Xacro](Xacro)
-  - [Building the Robot Base](Building-the-Robot-Base)
-- Components
-  - [Joint Types & Movement](Joint-Types-Movement)
-  - [Adding Wheels](Adding-Wheels)
-  - [Adding Casters](Adding-Casters)
-  - [Adding Sensors](Adding-Sensors)
-- Advanced
-  - [Tools & Plugins for URDF (2026)](Tools-Plugins-for-URDF-2026)
+- [Introduction](Introduction_to_URDF)
+- [Preparing the Package](Preparing-the-Package)
+- [Core Concepts](Core-Concepts)
+- [Basic Objects](Creating-Basic-Objects)
+- [Multiple Shapes](Multiple-Shapes)
+- [Origins](Origins)
+- [Materials](Materials)
+- [Collision Geometry](Collision-Geometry)
+- [Inertial Models](Inertial-Models)
+- [Xacro](Xacro)
+- [P3DX: Robot Base](Building-the-Robot-Base)
+- [Joint Types](Joint-Types-Movement)
+- [P3DX: Wheels](Adding-Wheels)
+- [P3DX: Caster](Adding-Casters)
+- [P3DX: Sonars](Adding-Sensors)
+- [Using Meshes](Include-Meshes)
+- [Tools & Plugins](Tools-Plugins-for-URDF-2026)
 - [Summary](Summary)
-- [Activity](Activity-urdf)
+- 📝 [Activity](Activity-urdf)
+</details>
 
----
-## Gazebo Simulation
-- [Intro Gazebo](intro_gazebo_sim)
-- [SdFormat](sdformat_in_depth)
+<details>
+<summary><b>3 · Gazebo Sim</b></summary>
+
+- [Intro to Gazebo](intro_gazebo_sim)
+- [SDFormat](sdformat_in_depth)
 - [Fuel Models](fuel_models)
-- [Create a world terrain](create_world_and_terrain)
+- [Worlds & Terrain](create_world_and_terrain)
 - [Sensors](sensors_in_gazebo_sim)
-- [Sensors Noise](sensors_noise_in_gazebo_sim)
-- [GUI From Scratch](gui_from_scratch)
-- [Plugins in Gazebo](plugins_in_gazebo_sim)
-- [Gazebo Activity](gazebo_activity)
+- [Sensor Noise](sensors_noise_in_gazebo_sim)
+- [GUI from Scratch](gui_from_scratch)
+- [Plugins & Summary](plugins_in_gazebo_sim)
+- 📝 [Activity](gazebo_activity)
+</details>
 
----
-## ROS 2 GZ Bride
-- [ROS 2 GZ Bridge](ros_gz_bridge)
-- [ROS 2 GZ Bridge Activity](gz-activity)
+<details>
+<summary><b>4 · ROS 2 ↔ Gazebo</b></summary>
 
----
-## SLAM
-- [Include Lidars on a robot](include_lidar_robot)
+- [ros_gz_bridge + P3DX](ros_gz_bridge)
+- 📝 [Activity](gz-activity)
+</details>
+
+<details>
+<summary><b>5 · SLAM</b></summary>
+
+- [Adding a LiDAR](include_lidar_robot)
 - [SLAM Theory](slam_theory)
 - [SLAM Implementation](slam_implementation)
-- [SLAM Activity](slam_activity)
+- [Better Odometry](odom_plugin)
+- 📝 [Activity](slam_activity)
+</details>
+
+<details>
+<summary><b>6 · Nav2 (P3DX)</b></summary>
+
+- [Overview](nav_overview)
+- [Localization (AMCL)](nav_amcl)
+- [Nav2 Servers & Launch](nav2_plugins)
+- 📝 [Activity](nav_activity)
+</details>
+
+<details>
+<summary><b>7 · Outdoor Navigation</b></summary>
+
+- [Concepts: GPS & EKF](nav_sat_concepts)
+- [Configuration](nav_sat_config)
+- [Integration & Run](nav_sat_integration)
+- 📝 [Activity](nav_sat_activity)
+</details>
+
+<details>
+<summary><b>8 · Jackal + EasyNav</b></summary>
+
+- [Jackal Description](jackal_description)
+- [Jackal in Gazebo](jackal_gazebo)
+- [EasyNav Overview](easynav_overview)
+- [Setup & ras_navigation](easynav_setup)
+- [Indoor 1: Mapping](easynav_indoor_mapping)
+- [Indoor 2: AMCL vs MH‑AMCL](easynav_indoor_navigation)
+- [Outdoor: 3D NavMap](easynav_outdoor)
+- 📝 [Activity](easynav_activity)
+</details>
 
 ---
-## Coming Soon
-- Navigation
-- MoveIt 2
-
----
-
-## Repository
-- [Repo Structure](Home)
+🆘 [Troubleshooting & FAQ](Troubleshooting)
+🔸 MoveIt 2 — *coming soon*

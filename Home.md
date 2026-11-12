@@ -1,82 +1,92 @@
-# ROS Applications — Wiki
+# 🤖 ROS 2 Applications — Course Wiki
 
-Welcome to the wiki for the **ROS Applications** project.  
-This space organizes all the material, modules, and resources used to learn and build real ROS 2 applications in a clear, modular, and hands‑on way.
+Welcome! This wiki contains **all the material of the ROS Applications course**: theory, step‑by‑step tutorials, complete code, and graded activities.
+Every example was written for and **tested on ROS 2 Jazzy + Gazebo Harmonic (Ubuntu 24.04)**.
 
-Here you’ll find the core building blocks of modern ROS 2 development:
+By the end of the course you will take a mobile robot (the **Pioneer 3‑DX**) from an empty package to a robot that **maps its environment, localizes itself, and navigates autonomously — indoors and outdoors with GPS**. Then you will apply everything to a second, research‑grade robot (the **Clearpath Jackal**) with a second navigation framework, **EasyNav**, including 3D outdoor terrain.
 
-- TF2 fundamentals  
-- URDF & Xacro robot modeling  
-- Simulation with Gazebo (coming soon)  
-- SLAM (coming soon)  
-- Navigation (coming soon)  
-- MoveIt 2 (coming soon)  
-
-Each section is designed to be practical, incremental, and directly applicable to real robot development.
+> 🚀 **New here? Start with [Environment Setup](Environment-Setup)** — it installs everything you need for the whole semester in one go.
 
 ---
 
-# 📚 Course Modules
+## 🗺️ Learning path
 
-## 🔹 TF2 — Introduction to Transformations  
-Learn how frames work, how robots understand space, and how to build TF trees.  
-**→ [Go to TF2 Module](Introduction-to-TF2)**
+The modules are designed to be followed **in order**: each one uses what you built in the previous one.
 
-## 🔹 URDF & Xacro — Building Robot Models  
-Create a complete robot base from scratch using URDF, Xacro, joints, wheels, casters, sensors, and real CAD parts.  
-**→ [Go to URDF Module](Introduction_to_URDF)**
-
-## 🔹 Gazebo Simulation  
-Modern simulation pipeline with sensors, physics, and ROS2 integration.  
-**→ [Go to Gazebo Module](intro_gazebo_sim)**
-
-## 🔹 ROS 2 GZ Bridge
-Bridge between ROS2 and gz sim to include your robot model in simulation.  
-**→ [Go to ROS 2 GZ Bridge](ros_gz_bridge)**
-
-## 🔹SLAM  
-Mapping, localization, and real‑time environment reconstruction.  
-**→ [Go to Slam Module](include_lidar_robot)**
-
-### 🔹 Navigation 2  
-Path planning, obstacle avoidance, and behavior trees.
-**→ [Go to Nav Module](nav_overview)**
-
-### 🔹 Navigation 2  Outdoor
-Filter Kalman Extended, GPS, NavSat.
-**→ [Go to NavSat Module](nav_sat_concepts)**
-
----
-# 🛠️ Coming Soon
-
-These modules will be added progressively:
-
-### 🔸 MoveIt 2  
-Manipulators, kinematics, planning, and SRDF.  
-**→ Coming soon**
-
----
-
-# 🧩 Repository Structure
-
+```mermaid
+flowchart LR
+    A["0. Setup"] --> B["1. TF2"]
+    B --> C["2. URDF & Xacro"]
+    C --> D["3. Gazebo Sim"]
+    D --> E["4. ROS 2 ↔ Gazebo Bridge"]
+    E --> F["5. SLAM"]
+    F --> G["6. Nav2 (P3DX)"]
+    G --> H["7. Outdoor Nav (GPS)"]
+    H --> I["8. Jackal + EasyNav"]
 ```
+
+| Robot | Navigation framework | Modules |
+|-------|----------------------|---------|
+| 🤖 Pioneer 3‑DX | **Nav2** | 2 → 7 |
+| 🚙 Clearpath Jackal | **EasyNav** | 8 |
+
+---
+
+## 📚 Course modules
+
+| # | Module | What you will build | Start here | Activity |
+|---|--------|---------------------|------------|----------|
+| 0 | **Environment Setup** | A working ROS 2 Jazzy + Gazebo workspace | [Setup](Environment-Setup) | — |
+| 1 | **TF2 — Coordinate frames** | Broadcasters and listeners; a turtle that chases another turtle | [Introduction to TF2](Introduction-to-TF2) | [TF2 Activity](TF2-Activity) |
+| 2 | **URDF & Xacro** | A complete Pioneer 3‑DX model (wheels, caster, sonars, meshes) | [Introduction to URDF](Introduction_to_URDF) | [URDF Activity](Activity-urdf) |
+| 3 | **Gazebo Sim (Harmonic)** | Worlds, sensors, noise models and a custom GUI written in SDF | [Intro to Gazebo](intro_gazebo_sim) | [Gazebo Activity](gazebo_activity) |
+| 4 | **ROS 2 ↔ Gazebo Bridge** | The P3DX driving in Gazebo, controlled from ROS 2 | [ros_gz_bridge](ros_gz_bridge) | [Bridge Activity](gz-activity) |
+| 5 | **SLAM** | A LiDAR on the robot and a map built with SLAM Toolbox | [Add a LiDAR](include_lidar_robot) | [SLAM Activity](slam_activity) |
+| 6 | **Nav2** | Autonomous navigation on your map with AMCL + Nav2 | [Nav2 Overview](nav_overview) | [Nav2 Activity](nav_activity) |
+| 7 | **Outdoor Navigation** | GPS + IMU fusion with a dual EKF and GPS waypoint following | [NavSat Concepts](nav_sat_concepts) | [Outdoor Activity](nav_sat_activity) |
+| 8 | **Jackal + EasyNav** | A modular robot description and launch design; EasyNav indoor (AMCL / MH‑AMCL) and outdoor 3D navigation | [Jackal Description](jackal_description) · [EasyNav Overview](easynav_overview) | [EasyNav Activity](easynav_activity) |
+| 🔸 | **MoveIt 2** | Manipulators, kinematics, planning | *Coming soon* | — |
+
+> 🆘 Stuck? Check the **[Troubleshooting & FAQ](Troubleshooting)** page — it collects the most common errors of the course and how to fix them.
+
+---
+
+## 🧭 How to use this wiki
+
+- Use the **sidebar** (right side) to jump to any page. Every page also has **⬅️ Previous / Next ➡️** links at the bottom.
+- Code blocks are **complete and copy‑paste ready**. When a block shows only a fragment, the text says exactly where it goes.
+- Commands are meant to be run from the **root of your workspace** (`~/ras_ws`) unless stated otherwise.
+- Boxes like these highlight important information:
+
+> 💡 **Tip** — a shortcut or good practice.
+
+> ⚠️ **Warning** — a common mistake that will break your build or simulation.
+
+> ✅ **Checkpoint** — what you should see if everything works. If you don't, stop and fix it before continuing.
+
+---
+
+## 🧩 Course repository
+
+All the reference code lives in **[gdiaz-guevara/ros_applications](https://github.com/gdiaz-guevara/ros_applications)**:
+
+```text
 ros_applications/
-├── README.md
-├── learning_tf2_py/
-├── rasbot_description/
-├── p3dx_gazebo/
-└── ras_navegation//
+├── learning_tf2_py/       # Module 1 — TF2 broadcasters and listeners
+├── rasbot_description/    # Module 2 — P3DX URDF/Xacro + meshes
+├── p3dx_gazebo/           # Modules 4–5 — Gazebo worlds, bridge, launch files
+├── jackal_description/    # Module 8 — Jackal URDF/Xacro + meshes
+├── jackal_gazebo/         # Module 8 — modular launch, worlds (house, excavation...), models
+└── ras_navigation/        # Modules 5–8 — SLAM, Nav2 (P3DX) and EasyNav (Jackal) configs
 ```
 
-Each folder contains code, launch files, and assets used throughout the course.
+> 💡 You are expected to **build these packages yourself** following the wiki. Use the repository to compare your work, and to download assets you cannot create by hand (the **meshes** of the robot and the **turtlebot3_world** model).
 
 ---
 
-# 🎓 Who Is This Wiki For?
+## 🎓 Who is this wiki for?
 
-- Students learning ROS 2 for the first time  
-- Engineers transitioning from ROS 1  
-- Robotics enthusiasts building their first robot  
-- Educators looking for a clean, modular curriculum  
-- Anyone who wants to understand ROS 2 through real applications  
-
+- Students learning ROS 2 for the first time
+- Engineers moving from ROS 1 to ROS 2
+- Educators looking for a modular, hands‑on robotics curriculum
+- Anyone who wants to understand ROS 2 through **real applications**
