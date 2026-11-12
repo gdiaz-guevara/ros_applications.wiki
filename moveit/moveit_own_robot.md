@@ -428,13 +428,17 @@ ros2 launch nao_moveit_config nao_moveit.launch.py
 
 ### Move the arm from RViz
 
-1. *Planning Group*: `right_arm`.
-2. *Goal State*: choose `hand_up` → **Plan & Execute**. The arm rises in RViz **and in Gazebo**.
-3. *Goal State*: `home` → **Plan & Execute**.
-4. Drag the interactive marker at the hand (position only — remember, 5 joints) → **Plan & Execute**.
-5. Change *Planning Group* to `head` or `left_arm` and repeat (`look_left`, `arm_forward`…).
+![MotionPlanning panel with the NAO, numbered](images/moveit/rviz_planning_tab.png)
 
-> 💡 Keep **Approx IK Solutions** checked (it is in our RViz config): with 5 joints, dragging the marker usually needs approximate IK.
+1. Tab **Planning** (①). *Planning Group* (②): `right_arm`.
+2. *Goal State* (③): open the list and choose `hand_up` → **Plan & Execute** (④). The arm rises in RViz **and in Gazebo**; ⑤ shows `Time: …`.
+3. *Goal State* (③): `home` → **Plan & Execute**.
+4. Drag the interactive marker at the hand (⑨, position only — remember, 5 joints) → **Plan & Execute**.
+5. Change *Planning Group* (②) to `head` or `left_arm` and repeat (`look_left`, `arm_forward`…).
+
+> 💡 Keep **Approx IK Solutions** (⑧) checked (it is in our RViz config): with 5 joints, dragging the marker usually needs approximate IK.
+
+The **Joints** and **Scene Objects** tabs are explained with pictures in [the overview § 4.2](moveit_overview#42-things-to-try).
 
 ### Messages you can ignore
 

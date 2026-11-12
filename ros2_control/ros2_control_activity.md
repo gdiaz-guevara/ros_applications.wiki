@@ -118,6 +118,7 @@ Add a second controller to the Jackal: `velocity_controllers/JointGroupVelocityC
   - answers to the questions of Parts 1 and 3
   - calibration table and explanation of Part 2
   - screenshots of `ros2 control list_controllers` and `list_hardware_interfaces` for the Jackal
+
 ---
 
 | ⬅️ Previous | Module | Next ➡️ |

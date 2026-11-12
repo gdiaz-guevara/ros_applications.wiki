@@ -112,11 +112,31 @@ RViz opens with the Panda arm (fake hardware, no Gazebo):
 
 ![MoveIt demo with the Panda arm](images/moveit/panda_rviz.png)
 
+### 4.0 Where is everything? (the MotionPlanning panel)
+
+Everything you need is in the **MotionPlanning** panel, on the **upper left** of RViz. It has several **tabs** in a row; we only use three: **Planning**, **Joints** and **Scene Objects**. The screenshots are from our NAO (next page), but the panel is **identical** for the Panda or any other robot — only the group and pose names change.
+
+![Planning tab of the MotionPlanning panel, numbered](images/moveit/rviz_planning_tab.png)
+
+| # | Element | What it does |
+|---|---------|--------------|
+| 1 | **Planning** tab | The main tab. Click it if you are on another tab |
+| 2 | **Planning Group** | Which part of the robot moves (`panda_arm`, `right_arm`, `head`…) |
+| 3 | **Goal State** | Pick a **named pose** from the list (`ready`, `hand_up`, `home`…). `<current>` = where the robot is now |
+| 4 | **Plan / Execute / Plan & Execute** | Compute the path / run it / both at once |
+| 5 | Result | `Time: 0.013` = the plan worked (seconds it took). `Failed` = no plan was found |
+| 6 | **Velocity / Accel. Scaling** | Speed: `0.1` = 10 % of the maximum, `1.0` = full speed |
+| 7 | **Use Cartesian Path** | The hand moves in a **straight line** |
+| 8 | **Approx IK Solutions** | Accept "close enough" IK solutions (needed for arms with few joints, like the NAO) |
+| 9 | **Interactive marker** (3D view) | Drag the **arrows** (move) or **rings** (rotate). The **orange** arm is the **goal**; the white one is the robot now |
+
+> 💡 Can't see the panel? Menu **Panels → MotionPlanning**. Can't see the marker? In the **Displays** panel (lower left) expand **MotionPlanning → Planning Request** and check **Query Goal State**.
+
 ### 4.1 Plan your first motion (step by step)
 
-1. In the **MotionPlanning** panel (left), tab **Planning**: check that *Planning Group* is `panda_arm`.
-2. In the 3D view, the hand has an **interactive marker** (colored arrows and rings). **Drag** an arrow or ring: an **orange** "ghost" arm shows the **goal** state. If it turns **red**, that pose is in collision or unreachable.
-3. Click **Plan**. A translucent arm animates the **planned path**.
+1. Tab **Planning** (①): check that *Planning Group* (②) is `panda_arm`.
+2. In the 3D view, the hand has an **interactive marker** (⑨). **Drag** an arrow or ring: an **orange** "ghost" arm shows the **goal** state. If it turns **red**, that pose is in collision or unreachable.
+3. Click **Plan** (④). A translucent arm animates the **planned path**. Below the buttons (⑤) you see `Time: …` if it worked.
 4. Click **Execute**. The real (simulated) arm follows the path.
 5. Or click **Plan & Execute** to do both at once.
 
@@ -124,13 +144,47 @@ RViz opens with the Panda arm (fake hardware, no Gazebo):
 
 | Try | Where |
 |-----|-------|
-| Go to a named pose: *Goal State* → `ready` or `extended` → Plan & Execute | Planning tab |
-| Move single joints with sliders | **Joints** tab |
-| Make it slower/faster | *Velocity Scaling* / *Accel. Scaling* (0.1 = 10 % of max) |
-| Add an obstacle: **Scene Objects** tab → add a **Box** → move it between the arm and the goal → Publish → Plan | Scene Objects tab |
-| Plan a straight line for the hand | check **Use Cartesian Path** |
+| Go to a named pose: *Goal State* → `ready` or `extended` → Plan & Execute | Planning tab, ③ then ④ |
+| Move single joints with sliders | **Joints** tab (picture below) |
+| Make it slower/faster | Planning tab, ⑥ *Velocity Scaling* / *Accel. Scaling* (0.1 = 10 % of max) |
+| Add an obstacle | **Scene Objects** tab (picture below) |
+| Plan a straight line for the hand | Planning tab, ⑦ check **Use Cartesian Path** |
+
+#### The Joints tab — move one joint at a time
+
+![Joints tab, numbered](images/moveit/rviz_joints_tab.png)
+
+| # | What it is |
+|---|------------|
+| 1 | **Joints** tab (next to Planning) |
+| 2 | One **slider per joint** of the planning group. Drag a bar: the **orange goal arm** (3) moves. Then go back to the **Planning** tab → **Plan & Execute** |
+
+#### The Scene Objects tab — add an obstacle
+
+![Scene Objects tab, numbered](images/moveit/rviz_scene_add.png)
+
+| Step | # | Do this |
+|------|---|---------|
+| 1 | 1 | Click the **Scene Objects** tab |
+| 2 | 2 | Type the box **size** in meters (x, y, z), e.g. `0.05 0.05 0.05` |
+| 3 | 3 | Keep the shape as **Box** (also Sphere, Cylinder…) |
+| 4 | 4 | Click the green **+** button. The box appears as `Box_0` in the list (5), at the robot's origin |
+| 5 | 8 | If the robot turns **red** it is because the box is **inside** it (collision). Normal — move it away |
+| 6 | 6 or 9 | Move the box: type the **Position** (x, y, z in meters), or drag the arrows/rings that appear on the box (9) |
+| 7 | 7 | Click **Publish**. ⚠️ **Until you Publish, the planner does not know the box exists** |
+| 8 | — | Go back to the **Planning** tab and click **Plan** |
 
 > 💡 With the box in the way, the planner finds a path **around** it. That is what motion planning means: not just "reach the goal" but "reach it without collisions".
+
+If the box touches the arm **at the start** or along every possible path, planning fails and ⑤ shows **Failed** (the terminal says `Found a contact between 'Box_0' and 'RWrist'`):
+
+![Plan failed because of the box](images/moveit/rviz_plan_failed.png)
+
+| # | What it means |
+|---|---------------|
+| 1 | You clicked **Plan**… |
+| 2 | …and it says **Failed**: no collision‑free path. *Execute* stays grayed out |
+| 3 | The box is touching the hand. Move it (Scene Objects tab → Position → **Publish**) and plan again |
 
 Close it with **Ctrl+C** in the terminal.
 

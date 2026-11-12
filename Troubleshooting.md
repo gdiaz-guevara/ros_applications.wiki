@@ -134,19 +134,3 @@ Didn't find your problem? Search the error on https://robotics.stackexchange.com
 ---
 
 ⬅️ Back to [🏠 Home](Home)
-
----
-
-⬅️ Back to [🏠 Home](Home)
-
----
-
-⬅️ Back to [🏠 Home](Home)
-
----
-
-⬅️ Back to [🏠 Home](Home)
-
----
-
-⬅️ Back to [🏠 Home](Home)

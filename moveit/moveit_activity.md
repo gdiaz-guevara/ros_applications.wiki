@@ -14,12 +14,22 @@ Four parts: from using the NAO configuration to connecting MoveIt to **your own 
 
 # Part 1 — Explore MoveIt in RViz (warm‑up)
 
-With `nao_moveit.launch.py` running:
+With `nao_moveit.launch.py` running. The numbers ①②③… refer to the pictures below (the full explanation of each element is in [the overview § 4.0](moveit_overview#40-where-is-everything-the-motionplanning-panel)).
 
-1. Plan and execute `right_arm` → `hand_up`, then `home`. Change *Velocity Scaling* to `1.0` and then to `0.1`: what changes?
-2. Switch the planning group to `head` and execute `look_left`.
-3. **Scene Objects** tab → add a **Box** of 0.05 m, place it in front of the right hand (use the arrows), **Publish**. Plan to `arm_forward` again: does the planned path go around it? Move the box so the goal itself is in collision: what does RViz show?
-4. Check **Use Cartesian Path** and drag the marker a few centimeters: compare with a normal plan.
+![Planning tab, numbered](images/moveit/rviz_planning_tab.png)
+
+1. Planning tab (①): *Planning Group* (②) = `right_arm`, *Goal State* (③) = `hand_up` → **Plan & Execute** (④). Then *Goal State* = `home` → **Plan & Execute**. Now change *Velocity Scaling* (⑥) to `1.0` and then to `0.1` and repeat: what changes?
+2. *Planning Group* (②) = `head`, *Goal State* (③) = `look_left` → **Plan & Execute**.
+3. Obstacle — use the **Scene Objects** tab:
+
+   ![Scene Objects tab, numbered](images/moveit/rviz_scene_add.png)
+
+   1. Click the **Scene Objects** tab (①).
+   2. Size fields (②): `0.05`, `0.05`, `0.05`. Shape (③): **Box**. Click the green **+** (④). `Box_0` appears in the list (⑤) and the robot turns **red** (⑧): the box was created inside the torso.
+   3. *Position* (⑥): type x, y, z so the box is **in front of the right hand** but not touching it (e.g. `0.10`, `-0.25`, `-0.05`), or drag the box's arrows (⑨). Click **Publish** (⑦).
+   4. Back to the **Planning** tab: *Planning Group* `right_arm`, *Goal State* `arm_forward` → **Plan**. Does the planned path go around the box?
+   5. Now move the box (Scene Objects → *Position* → **Publish**) so it touches the hand or the goal. Plan again: the result under the buttons says **Failed** (picture in [overview § 4.2](moveit_overview#42-things-to-try)). What does the terminal say?
+4. Planning tab: check **Use Cartesian Path** (⑦), drag the marker (⑨) a few centimeters → **Plan**. Uncheck it and plan to the same place: compare both paths.
 
 **Deliver:** screenshots of 3 (path around the box, and goal in collision) with a one‑line explanation each.
 
@@ -112,6 +122,7 @@ Take the **6‑DOF arm** you modeled in [URDF Activity 4](Activity-urdf) (and pu
 - Your packages: `nao_left_arm.py` + launch, the updated `nao.srdf`, `<my_arm>_moveit_config`
 - Video (2–3 min): Part 2 script, Part 3 obstacle avoidance and both arms, Part 4 your own arm moving with MoveIt
 - PDF report: screenshots and answers of Parts 1 and 3
+
 ---
 
 | ⬅️ Previous | Module | Next ➡️ |
