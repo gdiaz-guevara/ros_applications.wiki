@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **Collision Geometry**
+
 # Collision Geometry
 
 Collision geometry defines the shapes used by planners, controllers, and simulators to detect collisions.  
@@ -197,11 +199,14 @@ This is a common pattern for sensors.
 </robot>
 ```
 
-Launch:
+Save it as `rasbot_description/urdf/collision_demo.urdf`, rebuild and launch:
 
-```
+```bash
+colcon build --symlink-install --packages-select rasbot_description
 ros2 launch rasbot_description display.launch.py model:=urdf/collision_demo.urdf
 ```
+
+✅ **Checkpoint** — you only see the box. In the **Displays** panel expand **RobotModel** and tick **Collision Enabled** (untick *Visual Enabled*): now the extra collision cylinder appears. Collision shapes are invisible unless you ask for them.
 
 ---
 
@@ -211,12 +216,10 @@ ros2 launch rasbot_description display.launch.py model:=urdf/collision_demo.urdf
 - Avoid high‑resolution meshes  
 - Keep collision geometry slightly larger than visual geometry  
 - Use multiple primitives to approximate complex shapes  
-- Always test collision models in RViz and your simulator  
+- Always test collision models in RViz and your simulator
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Materials](Materials)  
-- [Next: Inertial Models](Inertial-Models)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Materials](Materials) | [2 · URDF & Xacro](Introduction_to_URDF) | [Inertial Models](Inertial-Models) |

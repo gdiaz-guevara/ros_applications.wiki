@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **P3DX: Sonars**
+
 # Adding Sonars (Pioneer 3‑DX)
 
 The Pioneer 3‑DX includes two ultrasonic sonar modules:
@@ -5,8 +7,10 @@ The Pioneer 3‑DX includes two ultrasonic sonar modules:
 - a **front sonar** mounted on the upper front panel  
 - a **rear sonar** mounted on the back panel  
 
-These sensors are passive in URDF:  
+These sensors are passive in URDF:
 they do not simulate ultrasonic behavior, but they provide accurate **visual representation** and **reference frames** for future plugins.
+
+> 💡 In URDF a *sensor* is just a **link + fixed joint**: it gives the sensor a frame in the TF tree. The actual simulation of the measurement is added later in Gazebo (as you will do with the LiDAR in the [SLAM module](include_lidar_robot)).
 
 This section explains how both sonars are modeled and attached to the robot.
 
@@ -53,9 +57,9 @@ Both sonars are defined inside a single macro:
       <inertial>
         <mass value="0.0001"/>
         <origin xyz="0 0 0"/>
-        <inertia ixx="1" ixy="0" ixz="0"
-                 iyy="1" iyz="0"
-                 izz="1"/>
+        <inertia ixx="1e-6" ixy="0" ixz="0"
+                 iyy="1e-6" iyz="0"
+                 izz="1e-6"/>
       </inertial>
 
       <visual>
@@ -87,9 +91,9 @@ Both sonars are defined inside a single macro:
       <inertial>
         <mass value="0.0001"/>
         <origin xyz="0 0 0"/>
-        <inertia ixx="1" ixy="0" ixz="0"
-                 iyy="1" iyz="0"
-                 izz="1"/>
+        <inertia ixx="1e-6" ixy="0" ixz="0"
+                 iyy="1e-6" iyz="0"
+                 izz="1e-6"/>
       </inertial>
 
       <visual>
@@ -103,7 +107,7 @@ Both sonars are defined inside a single macro:
       <collision>
         <origin xyz="0 0 0"/>
         <geometry>
-          <box size="0.5 0.25 0.05"/>
+          <box size="0.05 0.05 0.05"/>
         </geometry>
       </collision>
     </link>
@@ -123,7 +127,7 @@ Both sonars are defined inside a single macro:
 
 # 3. Including the Sonars in the Robot
 
-Add the macro to the main robot file:
+Save the macro as `rasbot_description/urdf/p3dx_sonars.urdf.xacro`, then add it to the main robot file:
 
 ```xml
 <xacro:include filename="$(find rasbot_description)/urdf/p3dx_sonars.urdf.xacro"/>
@@ -142,9 +146,48 @@ This attaches:
 
 Both are fixed to the base.
 
+> 🔍 **Look closely:** the link called `front_sonar` is placed at **negative x** (−0.198), on the same side as the caster, and `back_sonar` at positive x. These names and offsets come from the original Pioneer model. In the activity you will check in RViz which side each ring really ends up on.
+
 ---
 
-# 4. Launching the Robot with Sonars
+# 4. The complete main file
+
+After the four components, `rasbot_description/urdf/p3dx.urdf.xacro` must look like this:
+
+```xml
+<?xml version="1.0"?>
+<robot name="p3dx" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find rasbot_description)/urdf/p3dx_materials.urdf.xacro"/>
+  <xacro:include filename="$(find rasbot_description)/urdf/p3dx_base.urdf.xacro"/>
+  <xacro:include filename="$(find rasbot_description)/urdf/p3dx_wheels.urdf.xacro"/>
+  <xacro:include filename="$(find rasbot_description)/urdf/p3dx_caster.urdf.xacro"/>
+  <xacro:include filename="$(find rasbot_description)/urdf/p3dx_sonars.urdf.xacro"/>
+
+  <xacro:p3dx_base name="p3dx"/>
+  <xacro:p3dx_wheel suffix="left"  reflect="1"/>
+  <xacro:p3dx_wheel suffix="right" reflect="-1"/>
+  <xacro:p3dx_caster/>
+  <xacro:p3dx_sonars/>
+
+</robot>
+```
+
+The resulting TF tree:
+
+```mermaid
+flowchart TD
+    base_link --> top_plate
+    base_link --> p3dx_left_wheel --> p3dx_left_hubcap
+    base_link --> p3dx_right_wheel --> p3dx_right_hubcap
+    base_link --> caster_swivel --> caster_wheel --> caster_hubcap
+    base_link --> front_sonar
+    base_link --> back_sonar
+```
+
+---
+
+# 5. Launching the Complete Robot
 
 To visualize the robot:
 
@@ -152,20 +195,19 @@ To visualize the robot:
 ros2 launch rasbot_description display.launch.py model:=urdf/p3dx.urdf.xacro
 ```
 
-You should now see:
+✅ **Checkpoint** — the complete Pioneer 3‑DX:
 
-- the chassis  
-- the wheels  
-- the caster  
-- the front sonar  
-- the rear sonar  
+![Pioneer 3-DX in RViz2](images/urdf/p3dx_rviz.png)
 
-All correctly positioned and colored.
+Also verify:
+
+```bash
+xacro src/rasbot_description/urdf/p3dx.urdf.xacro > /tmp/p3dx.urdf && check_urdf /tmp/p3dx.urdf
+ros2 run tf2_tools view_frames      # the tree above, as a PDF
+```
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Adding Casters](Adding-Casters)  
-- [Next: Tools & Plugins for URDF (2026)](Tools-Plugins-for-URDF-2026)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [P3DX: Caster](Adding-Casters) | [2 · URDF & Xacro](Introduction_to_URDF) | [Using Meshes](Include-Meshes) |

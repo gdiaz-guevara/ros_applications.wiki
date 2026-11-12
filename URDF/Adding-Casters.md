@@ -1,6 +1,8 @@
-# Adding the Front Caster (Pioneer 3‑DX)
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **P3DX: Caster**
 
-The Pioneer 3‑DX uses a **front caster assembly** to stabilize the robot while allowing smooth rotation.  
+# Adding the Rear Caster (Pioneer 3‑DX)
+
+The Pioneer 3‑DX uses a **rear caster assembly** (behind the drive wheels, at negative x) to stabilize the robot while allowing smooth rotation.  
 Unlike the main wheels, the caster is **passive**: it does not contribute to locomotion, but it supports the robot and allows free swiveling.
 
 The caster assembly consists of:
@@ -55,9 +57,9 @@ The caster is defined as a reusable xacro macro:
       <inertial>
         <mass value="0.1"/>
         <origin xyz="0 0 0"/>
-        <inertia ixx="0.01" ixy="0" ixz="0"
-                 iyy="0.01" iyz="0"
-                 izz="0.01"/>
+        <inertia ixx="1e-4" ixy="0" ixz="0"
+                 iyy="1e-4" iyz="0"
+                 izz="1e-4"/>
       </inertial>
       <visual>
         <origin xyz="0 0 0"/>
@@ -86,9 +88,9 @@ The caster is defined as a reusable xacro macro:
       <inertial>
         <mass value="0.1"/>
         <origin xyz="0 0 0"/>
-        <inertia ixx="0.0124" ixy="0" ixz="0"
-                 iyy="0.0152" iyz="0"
-                 izz="0.0117"/>
+        <inertia ixx="1e-4" ixy="0" ixz="0"
+                 iyy="1e-4" iyz="0"
+                 izz="1e-4"/>
       </inertial>
       <visual>
         <origin xyz="0 0 0"/>
@@ -98,7 +100,7 @@ The caster is defined as a reusable xacro macro:
         <material name="WheelBlack"/>
       </visual>
       <collision>
-        <origin xyz="0 0 0" rpy="${-3.14159/2} 0 0"/>
+        <origin xyz="0 0 0" rpy="${-pi/2} 0 0"/>
         <geometry>
           <cylinder radius="0.0375" length="0.01"/>
         </geometry>
@@ -117,9 +119,9 @@ The caster is defined as a reusable xacro macro:
       <inertial>
         <mass value="0.01"/>
         <origin xyz="0 0 0"/>
-        <inertia ixx="0.0124" ixy="0" ixz="0"
-                 iyy="0.0152" iyz="0"
-                 izz="0.0117"/>
+        <inertia ixx="1e-5" ixy="0" ixz="0"
+                 iyy="1e-5" iyz="0"
+                 izz="1e-5"/>
       </inertial>
       <visual>
         <origin xyz="0 0 0"/>
@@ -131,7 +133,7 @@ The caster is defined as a reusable xacro macro:
       <collision>
         <origin xyz="0 0 0"/>
         <geometry>
-          <box size="0.05 0.05 0.05"/>
+          <box size="0.001 0.001 0.001"/>
         </geometry>
       </collision>
     </link>
@@ -151,7 +153,7 @@ The caster is defined as a reusable xacro macro:
 
 # 3. Including the Caster in the Robot
 
-Add the caster macro to the main robot file:
+Save the macro as `rasbot_description/urdf/p3dx_caster.urdf.xacro`, then add it to the main robot file:
 
 ```xml
 <xacro:include filename="$(find rasbot_description)/urdf/p3dx_caster.urdf.xacro"/>
@@ -181,18 +183,16 @@ To visualize the robot:
 ros2 launch rasbot_description display.launch.py model:=urdf/p3dx.urdf.xacro
 ```
 
-You should see:
+✅ **Checkpoint**
 
-- the red chassis  
-- the top plate  
-- the left and right wheels  
-- the front caster (swivel + wheel + hubcap)  
-- all correctly aligned  
+- the caster appears **behind** the drive wheels (negative x)
+- the *Joint State Publisher* now has **4 sliders**: the two wheels, `base_caster_swivel_joint` (the caster turns around z) and `caster_swivel_wheel_joint` (the small wheel rolls)
+- the bottom of the caster wheel touches the ground: swivel at z = 0.055, wheel 0.016 lower, radius 0.0375 → ≈ 0.0015 m
+
+> 💡 Two joints in a chain (`base → swivel → wheel`) is how every passive caster is modeled: one joint to orient, one to roll.
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Adding Wheels](Adding-Wheels)  
-- [Next: Adding Sensors](Adding-Sensors)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [P3DX: Wheels](Adding-Wheels) | [2 · URDF & Xacro](Introduction_to_URDF) | [P3DX: Sonars](Adding-Sensors) |

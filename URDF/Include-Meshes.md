@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **Using Meshes**
+
 # Using Real Robot Parts (Meshes)
 
 If you have real CAD models of your robot (STL, DAE, OBJ), you can replace the primitive shapes in your URDF/Xacro with the actual geometry.  
@@ -91,7 +93,10 @@ Best practice:
 
 # 5. Replacing Wheels with Meshes
 
-```
+```xml
+<xacro:property name="wheel_radius" value="0.09"/>
+<xacro:property name="wheel_width" value="0.04"/>
+
 <xacro:macro name="wheel" params="name">
   <link name="${name}">
     <visual>
@@ -102,6 +107,7 @@ Best practice:
     </visual>
 
     <collision>
+      <origin rpy="${pi/2} 0 0"/>
       <geometry>
         <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
       </geometry>
@@ -145,7 +151,24 @@ This ensures meshes are installed correctly.
 
 ---
 
-# 8. When to Use Meshes vs Primitives
+# 8. Checking a Mesh Before Using It
+
+Before writing any URDF, find out the **size** and **origin** of the mesh. A quick Python check (works for binary STL):
+
+```bash
+pip install numpy-stl   # once
+python3 -c "
+from stl import mesh; m = mesh.Mesh.from_file('meshes/p3dx/left_wheel.stl')
+print('min', m.min_, 'max', m.max_, 'size', m.max_ - m.min_)"
+```
+
+For the P3DX left wheel this prints a size of ≈ `0.18 × 0.04 × 0.18` m → radius 0.09 m, width 0.04 m, already in meters and centered on its origin. A size like `180 × 40 × 180` would mean the mesh is in **millimeters** and needs `scale="0.001 0.001 0.001"`.
+
+> ⚠️ Mesh paths must use `package://` in URDF. Gazebo also accepts them when the package is installed and sourced; in the bridge module the launch file converts them to `file://` paths for maximum compatibility.
+
+---
+
+# 9. When to Use Meshes vs Primitives
 
 Use **primitives** when:
 
@@ -158,12 +181,10 @@ Use **meshes** when:
 
 - robot is ready for simulation  
 - you want realistic visualization  
-- you have CAD files  
+- you have CAD files
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Adding Sensors](Adding-Sensors)  
-- [Next: Summary](Summary)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [P3DX: Sonars](Adding-Sensors) | [2 · URDF & Xacro](Introduction_to_URDF) | [Tools & Plugins](Tools-Plugins-for-URDF-2026) |

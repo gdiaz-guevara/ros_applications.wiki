@@ -1,75 +1,68 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **Preparing the Package**
+
 # Preparing the Package
 
-Before we start learning URDF concepts, we need a clean ROS 2 package where all our robot description files will live.  
-This section prepares the environment so that every example in this module can be tested immediately in RViz2.
+Before learning URDF we need a package where all robot description files will live, plus a launch file that can display **any** URDF/Xacro file in RViz2 with a single command.
 
 ---
 
-# 1. Creating the Package
-
-Inside your workspace:
+# 1. Create the package
 
 ```bash
+cd ~/ras_ws/src
 ros2 pkg create rasbot_description --build-type ament_python
+cd rasbot_description
+mkdir -p urdf launch meshes rviz
 ```
 
-Create the folders we will use throughout the module:
-
-```bash
-mkdir -p rasbot_description/urdf
-mkdir -p rasbot_description/launch
-mkdir -p rasbot_description/rviz
-mkdir -p rasbot_description/meshes
-```
-
-Your package should now look like this:
+Your package now looks like this:
 
 ```text
 rasbot_description/
 ├── package.xml
 ├── setup.py
-├── resource/
-├── rasbot_description/
-├── urdf/
-├── launch/
-├── meshes/
-└── rviz/
+├── setup.cfg
+├── resource/rasbot_description
+├── rasbot_description/__init__.py
+├── urdf/        ← URDF and Xacro files
+├── launch/      ← launch files
+├── meshes/      ← STL / DAE models (added later)
+└── rviz/        ← RViz configurations (optional)
 ```
 
 ---
 
-# 2. Installing urdf_launch
+# 2. Install `urdf_launch`
 
-We will use the `urdf_launch` package to visualize our URDF and xacro files in RViz2.
+`urdf_launch` provides a ready‑made launch file that:
 
-Install it with:
-
-```
-sudo apt install ros-${ROS_DISTRO}-urdf-launch
-```
-
-This package provides a convenient launch file that:
-
-- loads your URDF/xacro  
-- starts robot_state_publisher  
-- starts joint_state_publisher or its GUI  
-- opens RViz2 with a default configuration  
-
----
-
-# 3. Creating the Base Launch File
-
-Create the file:
+- runs **xacro** on your file and loads it into `robot_state_publisher`
+- starts **joint_state_publisher** (or its **GUI** with sliders for every movable joint)
+- opens **RViz2** with a RobotModel + TF configuration
 
 ```bash
-rasbot_description/launch/display.launch.py
+sudo apt install ros-jazzy-urdf-launch ros-jazzy-joint-state-publisher-gui
 ```
 
-Paste the following content:
+How the pieces fit together:
+
+```mermaid
+flowchart LR
+    X["your .urdf / .xacro"] -->|xacro| RSP["robot_state_publisher"]
+    JSP["joint_state_publisher_gui<br/>(sliders)"] -- "/joint_states" --> RSP
+    RSP -- "/robot_description" --> RV["RViz2<br/>RobotModel"]
+    RSP -- "/tf, /tf_static" --> RV
+```
+
+`robot_state_publisher` is the node that turns your URDF into **TF**: fixed joints go to `/tf_static`, movable joints are published on `/tf` using the angles received on `/joint_states`. (Exactly what you did by hand in the TF2 module!)
+
+---
+
+# 3. The display launch file
+
+Create `rasbot_description/launch/display.launch.py`:
 
 ```python
-from ament_index_python.packages import get_package_share_directory
-
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
@@ -80,17 +73,15 @@ ARGUMENTS = [
         name='gui',
         default_value='true',
         choices=['true', 'false'],
-        description='Flag to enable joint_state_publisher_gui'
+        description='Use joint_state_publisher_gui (sliders) to move the joints'
     ),
     DeclareLaunchArgument(
         name='model',
-        default_value=PathJoinSubstitution([
-            get_package_share_directory('rasbot_description'),
-            'urdf',
-            'rasbot.urdf.xacro'
-        ]),
+        default_value='urdf/p3dx.urdf.xacro',
+        description='Path to the URDF/Xacro file, RELATIVE to the package'
     ),
 ]
+
 
 def generate_launch_description():
     ld = LaunchDescription(ARGUMENTS)
@@ -113,11 +104,19 @@ def generate_launch_description():
     return ld
 ```
 
+The `model` argument is a path **relative to the installed package**, so you will always call it like this:
+
+```bash
+ros2 launch rasbot_description display.launch.py model:=urdf/<file>
+```
+
+> 💡 The default (`urdf/p3dx.urdf.xacro`) is the robot you will build at the end of the module. Until then, always pass `model:=…`.
+
 ---
 
-# 4. Updating setup.py
+# 4. `setup.py` — install every file automatically
 
-Replace your `setup.py` with this complete version:
+Replace `rasbot_description/setup.py` with:
 
 ```python
 from setuptools import find_packages, setup
@@ -125,7 +124,9 @@ import os
 
 package_name = 'rasbot_description'
 
+
 def package_files(directory_list):
+    """Install every file inside the given folders, keeping sub-folders."""
     paths = []
     for directory in directory_list:
         for path, _, filenames in os.walk(directory):
@@ -135,12 +136,13 @@ def package_files(directory_list):
                 paths.append((install_path, [file_path]))
     return paths
 
+
 data_files = [
     ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
     ('share/' + package_name, ['package.xml']),
 ]
 
-data_files.extend(package_files(['launch', 'urdf', 'meshes']))
+data_files.extend(package_files(['launch', 'urdf', 'meshes', 'rviz']))
 
 setup(
     name=package_name,
@@ -149,8 +151,8 @@ setup(
     data_files=data_files,
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='gabriel',
-    maintainer_email='gabrieldiaz@hotmail.com',
+    maintainer='YOUR_NAME',
+    maintainer_email='YOUR_EMAIL',
     description='Robot description package for URDF and xacro examples.',
     license='Apache License 2.0',
     tests_require=['pytest'],
@@ -161,18 +163,58 @@ setup(
 )
 ```
 
-This setup file:
+This installs **every** file in `launch/`, `urdf/`, `meshes/` and `rviz/` (recursively). You never need to edit `setup.py` again when you add a URDF or a mesh — but you **do** need to rebuild.
 
-- Installs all launch files  
-- Installs all URDF and xacro files  
-- Installs all meshes  
-- Works recursively  
-- Matches ROS 2 best practices  
+> ⚠️ Files are copied to `install/` at build time. **After editing or adding a URDF, run `colcon build` again** (or build once with `--symlink-install` so `install/` points to your source files).
 
 ---
 
-# Navigation
+# 5. Declare the dependencies in `package.xml`
 
-- [Back to Home](Home)  
-- [Before: Introduction to URDF](Introduction-to-URDF)  
-- [Next: Core Concepts](Core-Concepts)
+Add these lines before `<export>`:
+
+```xml
+<exec_depend>urdf_launch</exec_depend>
+<exec_depend>xacro</exec_depend>
+<exec_depend>robot_state_publisher</exec_depend>
+<exec_depend>joint_state_publisher_gui</exec_depend>
+<exec_depend>rviz2</exec_depend>
+```
+
+---
+
+# 6. First test
+
+Create a tiny robot `rasbot_description/urdf/first_robot.urdf`:
+
+```xml
+<?xml version="1.0"?>
+<robot name="first_robot">
+  <link name="base_link">
+    <visual>
+      <geometry>
+        <sphere radius="0.2"/>
+      </geometry>
+    </visual>
+  </link>
+</robot>
+```
+
+Build and launch:
+
+```bash
+cd ~/ras_ws
+colcon build --symlink-install --packages-select rasbot_description
+source install/setup.bash
+ros2 launch rasbot_description display.launch.py model:=urdf/first_robot.urdf
+```
+
+✅ **Checkpoint** — RViz2 opens and shows a sphere at the origin. The *Joint State Publisher* window is empty because this robot has no movable joints.
+
+> ⚠️ `file not found` → check the path is relative (`urdf/first_robot.urdf`, not `/home/...`) and that you rebuilt after creating the file.
+
+---
+
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Introduction to URDF](Introduction_to_URDF) | [2 · URDF & Xacro](Introduction_to_URDF) | [Core Concepts](Core-Concepts) |

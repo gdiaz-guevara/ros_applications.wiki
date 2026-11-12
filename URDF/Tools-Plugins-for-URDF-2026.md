@@ -1,212 +1,65 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **Tools & Plugins**
+
 # Tools & Plugins for URDF (2026)
 
-Modern robot design requires a combination of CAD tools, mesh processing utilities, and URDF‑aware plugins.  
-This chapter presents the most relevant tools used in robotics today, all compatible with URDF/Xacro and ROS2.
+Writing a URDF by hand is perfect for learning — but real robots start in a **CAD tool**. This page lists the tools roboticists use to go from CAD to URDF, clean meshes, and debug descriptions.
 
-Each tool includes:
-
-- what it does  
-- why it matters for URDF  
-- plugin or exporter  
-- reference link (inside code blocks)  
-
----
-
-# 1. Blender (with URDF Add‑ons)
-
-Blender is one of the most powerful tools for mesh editing, cleanup, and visualization.
-
-## Why it matters
-- clean and repair meshes  
-- reduce polygon count  
-- scale CAD models  
-- preview robot articulation  
-- import/export URDF  
-
-## Plugins
-
-### URDF Importer 
-```
-https://github.com/HoangGiang93/urdf_importer
+```mermaid
+flowchart LR
+    CAD["CAD design<br/>(SolidWorks, Onshape,<br/>Fusion 360, FreeCAD)"] -->|exporter| U["URDF + meshes"]
+    U --> M["Mesh cleanup<br/>(Blender, MeshLab)"]
+    M --> X["Xacro refactor<br/>(by hand)"]
+    X --> V["Validate<br/>(check_urdf, RViz, Gazebo)"]
 ```
 
 ---
 
-# 2. FreeCAD (URDF Workbench)
+## 1. CAD → URDF exporters
 
-FreeCAD is a free, parametric CAD tool with native URDF support.
+| Tool | Exporter | What you get | Link |
+|------|----------|--------------|------|
+| **SolidWorks** | `sw_urdf_exporter` (official ROS exporter) | Full URDF tree with joints, masses, inertias and STL meshes | http://wiki.ros.org/sw_urdf_exporter |
+| **Onshape** (cloud, free for students) | `onshape-to-robot` | URDF/SDF/MuJoCo from an assembly with mates | https://github.com/Rhoban/onshape-to-robot |
+| **Fusion 360** | `fusion2urdf` / ACDC4Robot | URDF + meshes from a Fusion design | https://github.com/syuntoku14/fusion2urdf · https://github.com/bionicdl-sustech/ACDC4Robot |
+| **FreeCAD** (open source) | CROSS / RobotCAD workbench | Build links/joints in FreeCAD and export URDF/Xacro | https://github.com/drfenixion/freecad.cross |
+| **Blender** | Phobos | Model, edit and export URDF/SDF robots | https://github.com/dfki-ric/phobos |
+| **URDF Kitchen** | — | GUI to assemble STL parts into a URDF and compute inertias | https://github.com/Ninagawa123/URDF_kitchen |
 
-## Why it matters
-- design mechanical parts  
-- assign joints  
-- export URDF directly  
-- generate collision meshes  
+> ⚠️ Exporters are a **starting point**. Always review the result: frame names, axes, inertias and mesh scale are frequently wrong.
 
-## Plugin
-```
-https://wiki.freecad.org/Robot_Workbench
-```
+## 2. Mesh tools
 
----
+| Tool | Use it to | Link |
+|------|-----------|------|
+| **MeshLab** | Reduce polygons (*Quadric Edge Collapse Decimation*), fix normals, convert formats | https://www.meshlab.net |
+| **Blender** | Re‑center the origin of a part, scale (mm → m), merge/split parts, export DAE with colors | https://www.blender.org |
 
-# 3. SolidWorks (Official URDF Exporter)
+Rules of thumb:
 
-SolidWorks is widely used in industry and robotics labs.
+- Units in **meters**: CAD exports are often in millimeters → `scale="0.001 0.001 0.001"`
+- Visual meshes: < 50k triangles per part. Collision: use **primitives** or a decimated convex mesh.
+- Put each part's **origin at its joint**: it makes the joint origins in your URDF trivial.
 
-## Why it matters
-- exports full URDF trees  
-- includes joints, inertia, masses  
-- generates meshes automatically  
+## 3. Validation and debugging
 
-## Plugin (Official ROS Exporter)
-```
-https://wiki.ros.org/sw_urdf_exporter
-```
+| Tool | Command / Link |
+|------|----------------|
+| `check_urdf` | `check_urdf robot.urdf` — validates the tree |
+| `urdf_to_graphviz` | `urdf_to_graphviz robot.urdf` — PDF of links and joints |
+| RViz2 + `urdf_launch` | `ros2 launch rasbot_description display.launch.py model:=...` |
+| Gazebo Sim | Loads the URDF (converted to SDF) and simulates the physics: https://gazebosim.org |
 
----
+## 4. Where the URDF goes next
 
-# 4. Onshape (Cloud CAD + URDF Exporter)
-
-Onshape is a cloud‑based CAD tool with real‑time collaboration.
-
-## Why it matters
-- no installation  
-- collaborative design  
-- URDF export app available  
-
-## URDF Exporter App
-```
-https://www.onshape.com
-```
+| Framework | Uses the URDF for | Link |
+|-----------|-------------------|------|
+| **Gazebo Sim** (Harmonic) | Physics, sensors, plugins | https://gazebosim.org/docs/harmonic |
+| **ros2_control** | Hardware interfaces and controllers declared inside the URDF | https://control.ros.org |
+| **MoveIt 2** | Kinematics, collision checking, motion planning (adds an SRDF) | https://moveit.ai |
+| **Nav2** | Robot footprint and sensor frames (via TF) | https://docs.nav2.org |
 
 ---
 
-# 5. Fusion 360 (Community URDF Exporters)
-
-Fusion 360 is extremely popular among students and makers.
-
-## Why it matters
-- easy to learn  
-- exports STEP, STL, OBJ  
-- community URDF exporters  
-
-## Plugins
-
-### Fusion2URDF
-```
-https://github.com/syuntoku14/fusion2urdf
-```
-
----
-
-# 6. URDF Kitchen (2024–2026)
-
-URDF Kitchen is the modern pipeline for converting CAD → URDF.
-
-## Why it matters
-- convert STEP → URDF  
-- auto‑generate collision meshes  
-- repair broken STL/DAE  
-- compute inertia from geometry  
-- auto‑scale CAD  
-- export to Gazebo/Ignition/Unity  
-
-## Reference
-```
-https://github.com/Ninagawa123/URDF_kitchen/tree/beta2
-```
-
----
-
-# 7. MeshLab
-
-MeshLab is essential for mesh cleanup.
-
-## Why it matters
-- reduce polygon count  
-- repair holes  
-- fix normals  
-- convert OBJ/STL/DAE  
-
-## Link
-```
-https://www.meshlab.net
-```
-
----
-
-# 8. Ignition Gazebo (Harmonic / Fortress / Garden)
-
-Ignition is the modern simulator for ROS2.
-
-## Why it matters
-- URDF + SDF auto‑conversion  
-- GPU LiDAR and cameras  
-- ROS2 Control integration  
-- realistic physics  
-
-## Link
-```
-https://gazebosim.org
-```
-
----
-
-# 9. MoveIt 2 Setup Assistant
-
-MoveIt 2 uses URDF as the base for manipulators.
-
-## Why it matters
-- generate SRDF  
-- configure kinematics  
-- collision checking  
-- planning pipelines  
-
-## Link
-```
-https://moveit.ros.org
-```
-
----
-
-# 10. ROS2 Control Plugins
-
-URDF integrates with ROS2 Control to actuate robots.
-
-## Why it matters
-- differential drive  
-- joint trajectory control  
-- effort/velocity/position controllers  
-
-## Link
-```
-https://control.ros.org
-```
-
----
-
-# 11. Additional Useful Tools
-
-### CAD → Mesh Converters
-```
-https://www.freecad.org
-https://www.blender.org
-```
-
-### Mesh Validators
-```
-https://www.meshlab.net
-https://github.com/urdf-kitchen/urdf-kitchen
-```
-
-### URDF Debuggers
-```
-https://gazebosim.org
-```
-
----
-
-# Navigation
-
-- [Back to Home](Home)  
-- [Next: Summary](Summary)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Using Meshes](Include-Meshes) | [2 · URDF & Xacro](Introduction_to_URDF) | [URDF Summary](Summary) |

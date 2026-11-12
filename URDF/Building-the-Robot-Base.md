@@ -1,13 +1,48 @@
-# Defining Materials and Building the Pioneer 3‑DX Base
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **P3DX: Robot Base**
 
-Before constructing the robot base, we must define all the materials that will be used across the Pioneer 3‑DX model.  
-This keeps the URDF clean, reusable, and consistent.
+# Pioneer 3‑DX: Materials and Robot Base
+
+From now on we build a real robot: the **Adept MobileRobots Pioneer 3‑DX (P3DX)**, a classic differential‑drive research platform. We split it into small Xacro files, one per component:
+
+```text
+rasbot_description/urdf/
+├── p3dx_materials.urdf.xacro   ← colors          (this page)
+├── p3dx_base.urdf.xacro        ← chassis + top   (this page)
+├── p3dx_wheels.urdf.xacro      ← drive wheels    (Adding Wheels)
+├── p3dx_caster.urdf.xacro      ← rear caster     (Adding Casters)
+├── p3dx_sonars.urdf.xacro      ← sonar rings     (Adding Sensors)
+└── p3dx.urdf.xacro             ← main file that assembles everything
+```
+
+```mermaid
+flowchart TD
+    M["p3dx.urdf.xacro"] --> A["p3dx_materials"]
+    M --> B["p3dx_base"]
+    M --> C["p3dx_wheels"]
+    M --> D["p3dx_caster"]
+    M --> E["p3dx_sonars"]
+```
 
 ---
 
-# 1. Creating the Material Library
+# 0. Get the meshes
 
-We start by defining a **xacro macro** that contains all the colors used by the Pioneer 3‑DX:
+The P3DX parts are real CAD meshes (STL). Copy them from the course repository (see [Environment Setup § 4](Environment-Setup)):
+
+```bash
+mkdir -p ~/ras_ws/src/rasbot_description/meshes/p3dx
+cp ~/ros_applications/rasbot_description/meshes/p3dx/* \
+   ~/ras_ws/src/rasbot_description/meshes/p3dx/
+ls ~/ras_ws/src/rasbot_description/meshes/p3dx
+# chassis.stl top.stl left_wheel.stl right_wheel.stl left_hubcap.stl right_hubcap.stl
+# caster_swivel.stl caster_wheel.stl caster_hubcap.stl front_sonar.stl back_sonar.stl rplidar.dae ...
+```
+
+---
+
+# 1. The material library
+
+Create `rasbot_description/urdf/p3dx_materials.urdf.xacro`. It defines all P3DX colors inside a macro:
 
 ```xml
 <?xml version="1.0"?>
@@ -44,43 +79,39 @@ We start by defining a **xacro macro** that contains all the colors used by the 
 </robot>
 ```
 
-Save as:
-
-```
-rasbot_description/urdf/p3dx_materials.urdf.xacro
-```
+> 💡 A file that only contains macros does nothing by itself: the materials exist only after someone **calls** `<xacro:p3dx_materials/>`.
 
 ---
 
-# 2. Building the Base of the Pioneer 3‑DX
+# 2. The base (chassis + top plate)
 
-Now we define the **base of the robot**, using the real STL meshes for the chassis and top plate.
-
-We include the materials and then create a macro that builds only the base:
+Create `rasbot_description/urdf/p3dx_base.urdf.xacro`:
 
 ```xml
 <?xml version="1.0"?>
 <robot name="p3dx_base" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-  <!-- Incluir materiales -->
+  <!-- Load the colors and instantiate them once -->
   <xacro:include filename="$(find rasbot_description)/urdf/p3dx_materials.urdf.xacro"/>
   <xacro:p3dx_materials/>
 
   <!-- ========================================================= -->
-  <!-- MACRO: SOLO LA BASE DEL PIONEER 3-DX                      -->
+  <!-- MACRO: ONLY THE BASE OF THE PIONEER 3-DX                  -->
   <!-- ========================================================= -->
   <xacro:macro name="p3dx_base" params="name">
 
     <!-- ========================= -->
     <!-- BASE LINK (CHASSIS)       -->
     <!-- ========================= -->
+    <!-- base_link is on the ground, below the center of the wheels -->
     <link name="base_link">
       <inertial>
         <mass value="3.5"/>
-        <origin xyz="0 0 0"/>
-        <inertia ixx="1" ixy="0" ixz="0"
-                 iyy="1" iyz="0"
-                 izz="1"/>
+        <origin xyz="0 0 0.148"/>
+        <!-- box 0.43 x 0.28 x 0.17 m, 3.5 kg -->
+        <inertia ixx="0.0313" ixy="0" ixz="0"
+                 iyy="0.0624" iyz="0"
+                 izz="0.0768"/>
       </inertial>
 
       <visual>
@@ -92,9 +123,9 @@ We include the materials and then create a macro that builds only the base:
       </visual>
 
       <collision>
-        <origin xyz="0 0 0"/>
+        <origin xyz="-0.045 0 0.148" rpy="0 0 0"/>
         <geometry>
-          <box size="0.01 0.01 0.01"/>
+          <box size="0.43 0.28 0.17"/>
         </geometry>
       </collision>
     </link>
@@ -106,9 +137,9 @@ We include the materials and then create a macro that builds only the base:
       <inertial>
         <mass value="0.01"/>
         <origin xyz="0 0 0"/>
-        <inertia ixx="1" ixy="0" ixz="0"
-                 iyy="1" iyz="0"
-                 izz="1"/>
+        <inertia ixx="1e-5" ixy="0" ixz="0"
+                 iyy="1e-5" iyz="0"
+                 izz="1e-5"/>
       </inertial>
 
       <visual>
@@ -131,21 +162,21 @@ We include the materials and then create a macro that builds only the base:
 </robot>
 ```
 
-Save as:
+### Understanding the numbers
 
-```
-rasbot_description/urdf/p3dx_base.urdf.xacro
-```
+| Value | Meaning |
+|-------|---------|
+| `base_link` at z = 0 | The frame is on the **floor**. Everything else is placed above it. |
+| Chassis visual at `(-0.045, 0, 0.148)` | The mesh is centered on its own origin, so we lift it 14.8 cm and shift it 4.5 cm back. |
+| Collision `box 0.43 × 0.28 × 0.17` | A simple box with the same size as the chassis mesh (measured from the STL). |
+| `top_plate` at z = 0.234 | Top of the chassis. Sensors will be mounted on this link. |
+| Inertia | Box formula of [Inertial Models](Inertial-Models) with m = 3.5 kg. Tiny parts get tiny inertias. |
 
 ---
 
-# 3. Assembling the Full Robot (Base Only)
+# 3. Assemble the robot (base only)
 
-Now we create the main robot file that includes:
-
-- the material library  
-- the base macro  
-- and instantiates the base  
+Create the main file `rasbot_description/urdf/p3dx.urdf.xacro`:
 
 ```xml
 <?xml version="1.0"?>
@@ -159,33 +190,23 @@ Now we create the main robot file that includes:
 </robot>
 ```
 
-Save as:
-
-```
-rasbot_description/urdf/p3dx.urdf.xacro
-```
-
 ---
 
-# 4. Launching the Robot
+# 4. Launch the robot
 
-To visualize the robot in RViz:
-
-```
+```bash
+cd ~/ras_ws
+colcon build --symlink-install --packages-select rasbot_description
+source install/setup.bash
 ros2 launch rasbot_description display.launch.py model:=urdf/p3dx.urdf.xacro
 ```
 
-You should see:
+✅ **Checkpoint** — a red chassis with the black top plate on it. Because `p3dx.urdf.xacro` is the default model, from now on `ros2 launch rasbot_description display.launch.py` alone also works.
 
-- the red chassis  
-- the black top plate  
-- both correctly aligned  
-- with the correct materials applied  
+> ⚠️ **The robot is invisible / "Could not load resource"** → the meshes are missing in `meshes/p3dx/` or you did not rebuild after copying them.
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Xacro](Xacro)  
-- [Next: Joint Types Movement](Joint-Types-Movement)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Xacro](Xacro) | [2 · URDF & Xacro](Introduction_to_URDF) | [Joint Types](Joint-Types-Movement) |

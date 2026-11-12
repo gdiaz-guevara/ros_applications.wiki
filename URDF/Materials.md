@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **Materials**
+
 # Materials
 
 Materials in URDF define how a robot looks in RViz2.  
@@ -179,11 +181,16 @@ This produces:
 </robot>
 ```
 
-Launch:
+Save it as `rasbot_description/urdf/materials_demo.urdf`, rebuild and launch:
 
-```
+```bash
+colcon build --symlink-install --packages-select rasbot_description
 ros2 launch rasbot_description display.launch.py model:=urdf/materials_demo.urdf
 ```
+
+✅ **Checkpoint** — a gray plate with a yellow panel 0.3 m above it.
+
+> ⚠️ RViz uses these URDF materials. **Gazebo** uses its own `<gazebo reference="…"><visual><material>` blocks — you will see this in the [ROS 2 ↔ Gazebo](ros_gz_bridge) module.
 
 ---
 
@@ -193,12 +200,10 @@ ros2 launch rasbot_description display.launch.py model:=urdf/materials_demo.urdf
 - Use descriptive names (gray_dark, aluminum, plastic_black)  
 - Use inline materials only for one-off colors  
 - Keep alpha = 1 unless you want transparency  
-- Avoid too many materials in large robots  
+- Avoid too many materials in large robots
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Origins](Origins)  
-- [Next: Collision Geometry](Collision-Geometry)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Origins](Origins) | [2 · URDF & Xacro](Introduction_to_URDF) | [Collision Geometry](Collision-Geometry) |

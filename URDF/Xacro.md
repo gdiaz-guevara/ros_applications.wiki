@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **Xacro**
+
 # Xacro
 
 Xacro (XML Macros) is an extension of URDF that allows you to write cleaner, modular, and reusable robot descriptions.  
@@ -158,6 +160,13 @@ Use it:
   <xacro:property name="body_width" value="0.5"/>
   <xacro:property name="body_height" value="0.2"/>
 
+  <material name="gray">
+    <color rgba="0.5 0.5 0.5 1"/>
+  </material>
+  <material name="black">
+    <color rgba="0.1 0.1 0.1 1"/>
+  </material>
+
   <link name="base_link">
     <visual>
       <geometry>
@@ -170,6 +179,8 @@ Use it:
   <xacro:macro name="wheel" params="name radius width">
     <link name="${name}">
       <visual>
+        <!-- cylinders are built along z: rotate 90° around x so the wheel stands up -->
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
         <geometry>
           <cylinder radius="${radius}" length="${width}"/>
         </geometry>
@@ -178,29 +189,36 @@ Use it:
     </link>
   </xacro:macro>
 
-  <xacro:wheel name="left_wheel" radius="0.05" width="0.02"/>
-  <xacro:wheel name="right_wheel" radius="0.05" width="0.02"/>
+  <xacro:wheel name="left_wheel" radius="0.1" width="0.04"/>
+  <xacro:wheel name="right_wheel" radius="0.1" width="0.04"/>
 
   <joint name="left_joint" type="continuous">
     <parent link="base_link"/>
     <child link="left_wheel"/>
-    <origin xyz="0 ${body_width/2} 0"/>
+    <origin xyz="0 ${body_width/2 + 0.02} 0"/>
+    <axis xyz="0 1 0"/>
   </joint>
 
   <joint name="right_joint" type="continuous">
     <parent link="base_link"/>
     <child link="right_wheel"/>
-    <origin xyz="0 -${body_width/2} 0"/>
+    <origin xyz="0 ${-(body_width/2 + 0.02)} 0"/>
+    <axis xyz="0 1 0"/>
   </joint>
 
 </robot>
 ```
 
-Launch:
+Save it as `rasbot_description/urdf/xacro_demo.urdf.xacro`, rebuild and launch:
 
-```
+```bash
+colcon build --symlink-install --packages-select rasbot_description
 ros2 launch rasbot_description display.launch.py model:=urdf/xacro_demo.urdf.xacro
 ```
+
+✅ **Checkpoint** — a gray body with two black wheels on its sides. The **Joint State Publisher** window now has two sliders (`left_joint`, `right_joint`): move them and watch the wheels spin.
+
+> 💡 See what xacro generates: `xacro src/rasbot_description/urdf/xacro_demo.urdf.xacro` prints the final URDF, with every `${...}` already computed.
 
 ---
 
@@ -219,16 +237,18 @@ ros2 launch rasbot_description display.launch.py model:=urdf/xacro_demo.urdf.xac
 
 Before launching, validate:
 
-```
-xacro urdf/my_robot.urdf.xacro > /dev/null
+```bash
+cd ~/ras_ws/src/rasbot_description
+xacro urdf/xacro_demo.urdf.xacro > /tmp/robot.urdf   # 1. expand the xacro
+check_urdf /tmp/robot.urdf                          # 2. validate the tree
 ```
 
-If there are errors, xacro will print them.
+`check_urdf` prints the link tree and `Successfully Parsed XML` when everything is correct.
+
+> ⚠️ Files that use `$(find rasbot_description)` only work after the package has been built and sourced.
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Inertial Models](Inertial-Models)  
-- [Next: Building the Robot Base](Building-the-Robot-Base)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Inertial Models](Inertial-Models) | [2 · URDF & Xacro](Introduction_to_URDF) | [P3DX: Robot Base](Building-the-Robot-Base) |

@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **Origins**
+
 # Origins
 
 In URDF, the **origin** tag defines the position and orientation of an element relative to its parent frame.  
@@ -28,7 +30,9 @@ Example:
 This means:
 
 - Move 1 meter in z  
-- Rotate 90 degrees around yaw  
+- Rotate 1.57 rad (≈ 90°) around z (yaw)
+
+Rotations are applied as **roll (x) → pitch (y) → yaw (z)**, in radians. Useful values: π/2 = 1.5708, π = 3.1416. In xacro you can write `${pi/2}`.  
 
 ---
 
@@ -245,16 +249,19 @@ This rotates the camera frame 90° around z.
 </robot>
 ```
 
-Launch it:
+Save it as `rasbot_description/urdf/origins_demo.urdf`, rebuild and launch it:
 
-```
+```bash
+colcon build --symlink-install --packages-select rasbot_description
 ros2 launch rasbot_description display.launch.py model:=urdf/origins_demo.urdf
 ```
 
+✅ **Checkpoint** — the `link1` frame is 1 m above `base_link` and rotated 90° (its red x‑axis points along the green y‑axis of `base_link`). The cylinder goes from 1.0 m to 1.4 m (center at 1.2 m).
+
+> 💡 **Experiment:** move the `xyz="0 0 0.2"` from the visual origin to the joint origin. The cylinder ends at the same place, but the `link1` frame moves. That is the whole difference between link and joint origins.
+
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Multiple Shapes](Multiple-Shapes)  
-- [Next: Materials](Materials)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Multiple Shapes](Multiple-Shapes) | [2 · URDF & Xacro](Introduction_to_URDF) | [Materials](Materials) |

@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **Core Concepts**
+
 # Core Concepts
 
 URDF (Unified Robot Description Format) is the XML-based language used in ROS 2 to describe a robot’s physical structure.  
@@ -236,8 +238,6 @@ This is the foundation for everything else in the module.
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Preparing the Package](Preparing-the-Package)  
-- [Next: Creating Basic Objects](Creating-Basic-Objects)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Preparing the Package](Preparing-the-Package) | [2 · URDF & Xacro](Introduction_to_URDF) | [Creating Basic Objects](Creating-Basic-Objects) |

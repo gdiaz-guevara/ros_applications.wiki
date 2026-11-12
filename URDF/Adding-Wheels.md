@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **P3DX: Wheels**
+
 # Adding Wheels (Pioneer 3‑DX)
 
 With the robot base fully defined, the next step is to add the wheels.  
@@ -25,8 +27,8 @@ We define a reusable macro that creates:
 
 The macro receives:
 
-- `suffix` → `"left"` or `"right"`  
-- `reflect` → `-1` for left, `+1` for right  
+- `suffix` → `"left"` or `"right"` (selects the mesh and builds unique link/joint names)
+- `reflect` → `+1` for the **left** wheel, `-1` for the **right** wheel (ROS convention: **+y is left**)
 
 ```xml
 <xacro:macro name="p3dx_wheel" params="suffix reflect">
@@ -50,7 +52,8 @@ The macro receives:
     </visual>
 
     <collision>
-      <origin xyz="0 0 0" rpy="${-3.14159/2} 0 0"/>
+      <!-- cylinder along z -> rotate 90° around x so it rolls like a wheel -->
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 0"/>
       <geometry>
         <cylinder radius="0.09" length="0.02"/>
       </geometry>
@@ -105,19 +108,39 @@ The macro receives:
 
 # 2. Instantiating the Wheels
 
-Once the macro is defined, we create the left and right wheels:
+Save the macro in `rasbot_description/urdf/p3dx_wheels.urdf.xacro`, wrapped in a `<robot>` tag:
 
 ```xml
-<xacro:p3dx_wheel suffix="left"  reflect="-1"/>
-<xacro:p3dx_wheel suffix="right" reflect="1"/>
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- paste the <xacro:macro name="p3dx_wheel" ...> ... </xacro:macro> here -->
+</robot>
+```
+
+Then create the left and right wheels:
+
+```xml
+<xacro:p3dx_wheel suffix="left"  reflect="1"/>
+<xacro:p3dx_wheel suffix="right" reflect="-1"/>
 ```
 
 Meaning:
 
-- **left wheel** → placed at +Y  
-- **right wheel** → placed at −Y  
-- both rotate around the **y‑axis**  
-- both are positioned at the correct height (0.091 m)  
+- **left wheel** → `y = +0.158` (ROS: +y is the left side of the robot)
+- **right wheel** → `y = −0.158`
+- both rotate around the **y‑axis** (`<axis xyz="0 1 0"/>`) so that a positive velocity drives the robot **forward**
+- both centers are at **z = 0.091 m**: the wheel radius is ≈ 0.09 m, so the wheels touch the ground exactly where `base_link` is
+
+These numbers will be reused in Gazebo: **wheel separation = 2 × 0.158 = 0.316 m** and **wheel radius = 0.09 m**.
+
+```text
+        top view
+   +y ▲   ┌───────────┐
+      │ ██│           │██   ← left wheel  (y = +0.158)
+      │   │  base_link│──▶ +x (forward)
+      │ ██│           │██   ← right wheel (y = −0.158)
+          └───────────┘
+```
 
 ---
 
@@ -133,8 +156,8 @@ Then instantiate the wheels after the base:
 
 ```xml
 <xacro:p3dx_base name="p3dx"/>
-<xacro:p3dx_wheel suffix="left"  reflect="-1"/>
-<xacro:p3dx_wheel suffix="right" reflect="1"/>
+<xacro:p3dx_wheel suffix="left"  reflect="1"/>
+<xacro:p3dx_wheel suffix="right" reflect="-1"/>
 ```
 
 ---
@@ -147,18 +170,14 @@ To visualize the robot with wheels:
 ros2 launch rasbot_description display.launch.py model:=urdf/p3dx.urdf.xacro
 ```
 
-You should now see:
+✅ **Checkpoint**
 
-- the red chassis  
-- the black top plate  
-- the two wheels  
-- the yellow hubcaps  
-- correct placement and rotation axes  
+- red chassis, black top plate, two black wheels with yellow hubcaps
+- the *Joint State Publisher* window has **2 sliders** (`p3dx_left_wheel_joint`, `p3dx_right_wheel_joint`)
+- `ros2 run tf2_ros tf2_echo base_link p3dx_left_wheel` → `Translation: [0.000, 0.158, 0.091]` (positive y!)
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Joint Types  Movement](Joint-Types-Movement)  
-- [Next: Adding Casters](Adding-Casters)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Joint Types](Joint-Types-Movement) | [2 · URDF & Xacro](Introduction_to_URDF) | [P3DX: Caster](Adding-Casters) |

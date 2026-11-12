@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **Multiple Shapes**
+
 # Multiple Shapes
 
 A single link in URDF can contain multiple visual and collision elements.  
@@ -94,10 +96,16 @@ Example of an invalid URDF:
 </robot>
 ```
 
-When you launch this, you get:
+When you launch this, `robot_state_publisher` fails with:
 
+```text
+Failed to find root link: Two root links found: [base_link] and [link1]
 ```
-[ERROR] No valid root link found. Tree must have exactly one root.
+
+You can check any URDF without launching anything:
+
+```bash
+check_urdf bad_robot.urdf
 ```
 
 Why?
@@ -144,7 +152,7 @@ Now the robot has:
 
 ---
 
-# 5. Why the Joint Must Come Before the Child Origin
+# 5. Order of Transformations: Joint Origin, then Link Origin
 
 A joint defines:
 
@@ -218,16 +226,19 @@ Save as:
 rasbot_description/urdf/multiple_shapes.urdf
 ```
 
-Launch:
+Launch (remember to rebuild first):
 
-```
+```bash
+colcon build --symlink-install --packages-select rasbot_description
 ros2 launch rasbot_description display.launch.py model:=urdf/multiple_shapes.urdf
 ```
 
+✅ **Checkpoint** — in RViz, add a **TF** display: the `link1` frame is 1 m above `base_link`, the box is centered on `link1` and the cylinder rises from it.
+
+> 💡 `base_link` here has no geometry: it is just a reference frame. This is very common in real robots.
+
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Creating Basic Objects](Creating-Basic-Objects)  
-- [Next: Origins](Origins)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Creating Basic Objects](Creating-Basic-Objects) | [2 · URDF & Xacro](Introduction_to_URDF) | [Origins](Origins) |

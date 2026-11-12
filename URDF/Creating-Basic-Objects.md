@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **Creating Basic Objects**
+
 # Creating Basic Objects
 
 Before building full robot models, it is important to learn how to create basic shapes in URDF.  
@@ -116,7 +118,8 @@ Example:
 Notes:
 
 - Meshes must be placed inside the `meshes/` folder of your package.
-- Use `package://` to ensure ROS can find the file.
+- Use `package://<package_name>/...` so ROS can find the file no matter where the workspace is.
+- `example.stl` is only a placeholder name — you will use real meshes of the Pioneer 3‑DX in [Building the Robot Base](Building-the-Robot-Base).
 
 ---
 
@@ -208,18 +211,21 @@ Save this as:
 rasbot_description/urdf/basic_box.urdf
 ```
 
-Launch it:
+Build and launch it:
 
-```
+```bash
+cd ~/ras_ws
+colcon build --symlink-install --packages-select rasbot_description
+source install/setup.bash
 ros2 launch rasbot_description display.launch.py model:=urdf/basic_box.urdf
 ```
 
-You should see a gray box in RViz2.
+✅ **Checkpoint** — a gray box of 1 × 0.5 × 0.2 m centered at the origin.
+
+> 💡 Try replacing the box by the cylinder or the sphere of the previous sections and relaunch. In RViz, enable **RobotModel → Collision Enabled** to see the collision geometry.
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Core Concepts](Core-Concepts)  
-- [Next: Multiple Shapes](Multiple-Shapes)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Core Concepts](Core-Concepts) | [2 · URDF & Xacro](Introduction_to_URDF) | [Multiple Shapes](Multiple-Shapes) |

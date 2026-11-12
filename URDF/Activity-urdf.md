@@ -1,186 +1,216 @@
-# Advanced Activities: Sensor Integration & Custom Robot Design
+🏠 [Home](Home) › [2 · URDF & Xacro](Introduction_to_URDF) › **URDF Activity**
 
-These activities build on everything learned in this module and push you toward real robotic‑engineering workflows.  
-You will integrate professional‑grade sensors, design custom components, and prepare the foundation for your Junior 2 final project.
+# 📝 URDF Activities: Sensor Integration & Custom Robot Design
 
-Each activity increases in complexity and mirrors real tasks performed by roboticists in industry.
+These activities push you toward real robot‑engineering workflows: integrating professional sensors, making your description configurable, and designing the robot of your **Junior 2 final project**.
+
+Activities 1–5 are **required**. ⭐ activities are **extra/bonus**.
+Work on a copy of the P3DX: `rasbot_description/urdf/p3dx_activity.urdf.xacro`, and launch it with
+`ros2 launch rasbot_description display.launch.py model:=urdf/p3dx_activity.urdf.xacro`.
 
 ---
 
-# Activity 1 — Add a 2D LiDAR (Hokuyo)
+# Activity 1 — Add a 2D LiDAR (Hokuyo UTM‑30LX)
 
-Integrate a **Hokuyo 2D LiDAR** into your Pioneer 3‑DX robot.
+Mount a **Hokuyo** 2D LiDAR on the top plate of the P3DX.
 
 ## Requirements
 
-- Add a new link named `hokuyo_lidar`
-- Use a mesh (recommended) or a box primitive
-- Attach it to the top plate using a **fixed joint**
-- Add at least **two xacro properties**:
-  - lidar height  
-  - lidar offset  
-- Visualize the TF frame in RViz2
+- New file `urdf/sensors/hokuyo.urdf.xacro` with a macro `hokuyo_lidar` that receives `parent` and an `*origin` block
+- Link `hokuyo_link` with **mesh visual**, **box collision** and an inertial (m = 0.21 kg)
+- Fixed joint to `top_plate`
+- At least **two xacro properties**: `lidar_height` and `lidar_offset_x`
+- The TF frame visible in RViz2
 
-## Code Hint
+## Mesh
+
+A Hokuyo mesh is included in the course repository: copy `~/ros_applications/jackal_description/meshes/hokuyo_utm30.stl` to `rasbot_description/meshes/sensors/`.
+
+## Code hint
 
 ```xml
-<link name="hokuyo_lidar">
-  <visual>
-    <geometry>
-      <mesh filename="package://rasbot_description/meshes/sensors/hokuyo.stl"/>
-    </geometry>
-    <material name="SensorGrey"/>
-  </visual>
-</link>
+<xacro:property name="lidar_height" value="0.05"/>
+<xacro:property name="lidar_offset_x" value="0.10"/>
 
-<joint name="lidar_joint" type="fixed">
-  <origin xyz="0 0 ${lidar_height}"/>
-  <parent link="top_plate"/>
-  <child link="hokuyo_lidar"/>
-</joint>
+<material name="SensorGrey">
+  <color rgba="0.3 0.3 0.3 1"/>
+</material>
+
+<xacro:macro name="hokuyo_lidar" params="parent *origin">
+  <link name="hokuyo_link">
+    <visual>
+      <geometry>
+        <mesh filename="package://rasbot_description/meshes/sensors/hokuyo_utm30.stl"/>
+      </geometry>
+      <material name="SensorGrey"/>
+    </visual>
+    <!-- add <collision> and <inertial> here -->
+  </link>
+
+  <joint name="hokuyo_joint" type="fixed">
+    <xacro:insert_block name="origin"/>
+    <parent link="${parent}"/>
+    <child link="hokuyo_link"/>
+  </joint>
+</xacro:macro>
+
+<xacro:hokuyo_lidar parent="top_plate">
+  <origin xyz="${lidar_offset_x} 0 ${lidar_height}" rpy="0 0 0"/>
+</xacro:hokuyo_lidar>
 ```
+
+✅ `ros2 run tf2_ros tf2_echo base_link hokuyo_link` must show z ≈ 0.234 + `lidar_height`.
 
 ---
 
-# Activity 2 — Replace the 2D LiDAR with a 3D LiDAR (Velodyne)
+# Activity 2 — A 3D LiDAR (Velodyne VLP‑16) selectable with a property
 
-Upgrade your robot by swapping the Hokuyo for a **Velodyne 3D LiDAR**.
+Add a **Velodyne VLP‑16** and make the description choose **one** LiDAR with a single property.
 
 ## Requirements
 
-- Remove or comment out the Hokuyo
-- Add a new link named `velodyne_lidar`
-- Use the correct mesh (e.g., VLP‑16)
-- Add a macro that selects the sensor model:
-  - `"hokuyo"`  
-  - `"velodyne"`  
-- Use a property to choose which sensor to load
+- Macro `velodyne_lidar` (link `velodyne_link`, cylinder collision r = 0.0516 m, h = 0.0717 m, m = 0.83 kg)
+- Property `lidar_model` with values `hokuyo` or `velodyne`
+- `xacro:if` conditionals so that **only one** sensor is created
 
-## Code Hint
+## Mesh
+
+```bash
+sudo apt install ros-jazzy-velodyne-description
+```
+
+Use `package://velodyne_description/meshes/VLP16_base_1.dae` (and `VLP16_scan.dae`), or a cylinder primitive.
+
+## Code hint
 
 ```xml
 <xacro:property name="lidar_model" value="velodyne"/>
 
-<xacro:macro name="p3dx_lidar" params="model">
-  <xacro:if value="${model == 'hokuyo'}">
-    <xacro:hokuyo_lidar/>
-  </xacro:if>
+<xacro:if value="${lidar_model == 'hokuyo'}">
+  <xacro:hokuyo_lidar parent="top_plate">
+    <origin xyz="0.1 0 0.05"/>
+  </xacro:hokuyo_lidar>
+</xacro:if>
 
-  <xacro:if value="${model == 'velodyne'}">
-    <xacro:velodyne_lidar/>
-  </xacro:if>
-</xacro:macro>
-
-<xacro:p3dx_lidar model="${lidar_model}"/>
+<xacro:if value="${lidar_model == 'velodyne'}">
+  <xacro:velodyne_lidar parent="top_plate">
+    <origin xyz="0.1 0 0.04"/>
+  </xacro:velodyne_lidar>
+</xacro:if>
 ```
+
+💡 **Bonus:** make it a launch‑time argument instead of a property:
+
+```xml
+<xacro:arg name="lidar_model" default="hokuyo"/>
+<xacro:property name="lidar_model" value="$(arg lidar_model)"/>
+```
+
+and test with `xacro p3dx_activity.urdf.xacro lidar_model:=velodyne`.
 
 ---
 
-# Activity 3 — Design a RealSense Camera
+# Activity 3 — Design a RealSense‑style depth camera
 
-Create a **RealSense‑style depth camera** and allow the robot to choose between:
-
-- Hokuyo 2D LiDAR  
-- Velodyne 3D LiDAR  
-- RealSense depth camera  
+Model a depth camera **from primitives** (no mesh needed) and add it as a third option.
 
 ## Requirements
 
-- Create a new macro: `p3dx_realsense`
-- Use at least **three links**:
-  - camera body  
-  - left IR sensor  
-  - right IR sensor  
-- Add a property `sensor_type` with values:
-  - `"2d_lidar"`  
-  - `"3d_lidar"`  
-  - `"realsense"`  
-- Use xacro conditionals to load the correct sensor
-
-## Code Hint
+- Macro `p3dx_realsense` with **at least three links**:
+  - `camera_link` — body: box 0.025 × 0.09 × 0.025 m
+  - `camera_left_ir_frame` and `camera_right_ir_frame` — 0.05 m apart along y
+  - `camera_color_optical_frame` — rotated `rpy="${-pi/2} 0 ${-pi/2}"` (optical convention: z forward)
+- Property `sensor_type` with values `2d_lidar`, `3d_lidar`, `realsense`
 
 ```xml
 <xacro:property name="sensor_type" value="realsense"/>
 
 <xacro:if value="${sensor_type == 'realsense'}">
-  <xacro:p3dx_realsense/>
+  <xacro:p3dx_realsense parent="top_plate"/>
 </xacro:if>
 ```
 
+✅ In RViz the optical frame's **blue (z) axis must point forward**.
+
 ---
 
-# Activity 4 — Model a 6‑DOF Robotic Arm
+# Activity 4 — Model a 6‑DOF robotic arm on the P3DX
 
-Add a **6‑degree‑of‑freedom robotic arm** to your robot.
-
-You may:
-
-- design your own arm from scratch  
-- OR choose an existing industrial robot supported in ROS  
-
-## Examples of real ROS‑supported arms
-
-- UR5 / UR10 (Universal Robots)  
-- Kinova Gen3  
-- Franka Emika Panda  
-- KUKA iiwa  
-- ABB IRB‑120  
-- Niryo One  
+Add a **6‑degree‑of‑freedom arm** mounted on the top plate. You may design your own or model an existing one (UR5, Kinova Gen3, Franka Panda, KUKA iiwa, ABB IRB‑120, Niryo One…).
 
 ## Requirements
 
-- At least **6 revolute joints**
-- At least **6 links**
-- Use macros for repeated patterns (e.g., link shapes)
-- Use properties for:
-  - link lengths  
-  - joint limits  
-  - base mounting height  
-- Attach the arm to the Pioneer using a **fixed joint**
-
-## Code Hint
+- ≥ **6 revolute joints** with realistic `<limit>` values
+- ≥ **6 links** with visual, collision **and** inertial
+- **Macros** for repeated patterns (e.g., one macro `arm_segment` used several times)
+- **Properties** for link lengths, joint limits and mounting height
+- A **fixed joint** to the robot:
 
 ```xml
 <joint name="arm_mount" type="fixed">
-  <origin xyz="0 0 0.25"/>
+  <origin xyz="0 0 0.01"/>
   <parent link="top_plate"/>
   <child link="arm_base_link"/>
 </joint>
 ```
 
+✅ With `joint_state_publisher_gui` every slider moves the expected segment and nothing goes through the robot body at 0 rad.
+
 ---
 
-# Activity 5 — Junior 2 Project: Design Your Own Robot
+# Activity 5 — Junior 2 Project: design your own robot
 
-This is the **first step** toward your Junior 2 final project.
+First step of your final project: a **complete robot designed by your team**, in its own package `<team>_description`.
 
-You must design a **complete robot** from scratch.
+## Option A — Mobile robot
 
-## Option A — Mobile Robot
+- ≥ **2 wheels** (continuous joints) and ≥ **1 caster**
+- ≥ **1 sensor** (2D LiDAR, 3D LiDAR or depth camera)
+- ≥ **1 mesh** replacing a primitive
+- ≥ **1 macro** you created and ≥ **3 xacro properties**
+- Realistic inertias (use the [inertia macros](Inertial-Models))
+- Clean TF tree (`view_frames`)
 
-Your robot must include:
+## Option B — Robotic arm
 
-- at least **2 wheels** (continuous joints)
-- at least **1 caster**
-- at least **1 sensor** (2D LiDAR, 3D LiDAR, or RealSense)
-- at least **one mesh** replacing a primitive
-- at least **one macro you created**
-- at least **three xacro properties**
-- clean TF tree
+- **4–5 DOF minimum**, revolute joints only
+- ≥ 1 mesh (e.g., gripper), ≥ 1 macro, ≥ 3 properties
+- Correct joint origins (each joint at the real rotation center)
 
-## Option B — Robotic Arm
+> 💡 Keep this robot clean: in the next modules you will put it in Gazebo, add SLAM and make it navigate.
 
-Your robot must include:
+---
 
-- **4–5 DOF minimum**
-- revolute joints only
-- at least one mesh (e.g., gripper)
-- at least one macro
-- at least three properties
-- correct joint origins
+# ⭐ Extra Activity 6 — Fix the warnings
 
+1. Add a `base_footprint` root link (no inertia) with a fixed joint to `base_link`, and check that the KDL warning disappears.
+2. In RViz, find out on which side the `front_sonar` and `back_sonar` really are (enable **TF → Show Names**). Is the naming consistent with the caster position? Propose a fix.
 
-# Navigation
+# ⭐ Extra Activity 7 — Inertia by macro
 
-- [Back to Home](Home)  
-- [Before: Summary](Summary)
+Replace **every** hand‑written `<inertial>` of the P3DX by the `box_inertia` / `cylinder_inertia` macros of [Inertial Models](Inertial-Models). Compare the numbers with the original ones.
+
+---
+
+# Deliverables
+
+- `rasbot_description` with the activity files and `<team>_description` (Git link or zip)
+- PDF report with RViz screenshots of Activities 1–5, the `view_frames` tree of Activity 5 and the `xacro` commands you used
+
+# Evaluation
+
+| Criterion | Points |
+|-----------|--------|
+| Activity 1 — Hokuyo with properties | 15 |
+| Activity 2 — Velodyne + working conditional | 15 |
+| Activity 3 — RealSense with correct optical frame | 15 |
+| Activity 4 — 6‑DOF arm with macros | 25 |
+| Activity 5 — Own robot design | 25 |
+| Report and code quality | 5 |
+| ⭐ Extras | +5 each |
+
+---
+
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [URDF Summary](Summary) | [2 · URDF & Xacro](Introduction_to_URDF) | **Next module:** [Intro to Gazebo](intro_gazebo_sim) |

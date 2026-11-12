@@ -1,3 +1,5 @@
+🏠 [Home](Home) › **2 · URDF & Xacro**
+
 # Introduction to URDF
 
 URDF (Unified Robot Description Format) is the XML-based format used in ROS 2 to describe the physical structure of a robot. It defines:
@@ -42,7 +44,7 @@ Throughout this module, you will progressively construct a robot model that incl
 - xacro macros and constants
 - sensor frames
 
-At the end, you will assemble a complete robot and visualize it in RViz2 using `urdf_launch`.
+At the end, you will assemble a complete **Pioneer 3‑DX** and visualize it in RViz2 using `urdf_launch`.
 
 ---
 
@@ -61,29 +63,30 @@ If you completed the **TF2 module**, you are fully prepared.
 
 ## Module Structure
 
-This module is divided into the following sections:
+| # | Page | You will learn |
+|---|------|----------------|
+| 1 | [Preparing the Package](Preparing-the-Package) | Create `rasbot_description` and a launch file to view any URDF |
+| 2 | [Core Concepts](Core-Concepts) | Links, joints, origins, the kinematic tree |
+| 3 | [Creating Basic Objects](Creating-Basic-Objects) | Boxes, cylinders, spheres, meshes |
+| 4 | [Multiple Shapes](Multiple-Shapes) | Several shapes per link, joints between links |
+| 5 | [Origins](Origins) | Link origin vs joint origin |
+| 6 | [Materials](Materials) | Colors |
+| 7 | [Collision Geometry](Collision-Geometry) | What the physics engine "touches" |
+| 8 | [Inertial Models](Inertial-Models) | Mass and inertia (needed by Gazebo) |
+| 9 | [Xacro](Xacro) | Properties, math, macros, includes |
+| 10 | [P3DX: Robot Base](Building-the-Robot-Base) | The real Pioneer 3‑DX chassis with meshes |
+| 11 | [Joint Types](Joint-Types-Movement) | fixed, revolute, continuous, prismatic… |
+| 12 | [P3DX: Wheels](Adding-Wheels) / [Caster](Adding-Casters) / [Sonars](Adding-Sensors) | The complete robot |
+| 13 | [Using Meshes](Include-Meshes) | Importing your own CAD parts |
+| 14 | [Tools & Plugins](Tools-Plugins-for-URDF-2026) | CAD → URDF workflows |
+| 15 | [Summary](Summary) and [📝 Activity](Activity-urdf) | |
 
-1. **Introduction to URDF**
-2. **Preparing the Package**
-3. **Core Concepts**
-4. **Creating Basic Objects**
-5. **Origins**
-6. **Materials**
-7. **Collision Geometry**
-8. **Inertial Models**
-9. **Xacro (Macros, Constants, Math)**
-10. **Joints**
-11. **Supported Mesh Formats**
-12. **Final Robot Assembly**
-13. **Summary**
-14. **Activity**
+The final result of the module — the Pioneer 3‑DX in RViz2:
 
-Each section includes explanations, examples, and small exercises.
+![Pioneer 3-DX URDF in RViz2](images/urdf/p3dx_rviz.png)
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)
-- [Before: Introduction to TF2](Introduction-to-TF2)
-- [Next: Preparing the Package](Preparing-the-Package)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [📝 TF2 Activity](TF2-Activity) | [2 · URDF & Xacro](Introduction_to_URDF) | [Preparing the Package](Preparing-the-Package) |
