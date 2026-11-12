@@ -1,11 +1,11 @@
-# README_CONFIG.md
+🏠 [Home](Home) › [7 · Outdoor Navigation](nav_sat_concepts) › **Configuration**
 
-## Configuration Files: EKF, NavSat, Nav2 and Robot Sensors
+# Outdoor Navigation — Configuration Files (EKF, NavSat, Nav2, Sensors)
 
 This document explains the **configuration files** used in the outdoor navigation stack:
 
-- `rasbot_description`:
-  - URDF/Xacro files defining the P3DX robot, including IMU and GPS plugins.
+- `rasbot_description` + `p3dx_gazebo`:
+  - the `imu_link` / `gps_link` frames (URDF) and the IMU and NavSat sensors (Gazebo).
 - `ras_navigation/config/dual_ekf_navsat_params.yaml`:
   - `robot_localization` dual EKF + NavSat configuration.
 - `ras_navigation/config/nav2_no_map_params.yaml`:
@@ -20,7 +20,7 @@ For each file, we will:
 
 ---
 
-## 1. Robot Model and Sensor Plugins (`rasbot_description`)
+## 1. Robot Frames and Sensors
 
 The **P3DX robot model** is defined in `rasbot_description/urdf`:
 
@@ -29,34 +29,51 @@ The **P3DX robot model** is defined in `rasbot_description/urdf`:
 - `p3dx_sonars.urdf.xacro`: sonar sensors (if used).
 - `p3dx_materials.urdf.xacro`: visual materials.
 - `p3dx_caster.urdf.xacro`: caster wheels.
-- `p3dx.urdf.xacro`: top-level file that includes all the above and adds sensors (IMU, GPS, LiDAR).
+- `p3dx.urdf.xacro`: top-level file that includes all the above and adds the sensor frames (LiDAR, IMU, GPS).
 
-### 1.1 IMU plugin in URDF
+### 1.1 Sensor frames (URDF — `rasbot_description/urdf/p3dx.urdf.xacro`)
 
-The IMU is typically attached to a link (e.g., `imu_link`) and uses a Gazebo plugin to publish `sensor_msgs/Imu` on `/imu/data`.
+Add two empty links (they only need a frame) at the end of the main file:
 
-A simplified conceptual snippet (structure, not exact code):
-
-XML IMU plugin (conceptual)
 ```xml
-<link name="imu_link">
-  <!-- Inertial, visual and collision elements omitted for brevity -->
-</link>
+  <link name="gps_link"/>
+  <joint name="gps_joint" type="fixed">
+    <origin xyz="-0.05 0 0.05" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="gps_link"/>
+  </joint>
 
-<joint name="imu_joint" type="fixed">
-  <parent link="base_link"/>
-  <child link="imu_link"/>
-  <origin xyz="0.0 0.0 0.1" rpy="0 0 0"/>
-</joint>
+  <link name="imu_link"/>
+  <joint name="imu_joint" type="fixed">
+    <origin xyz="0.0 0 0.068" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+  </joint>
+```
 
-<gazebo reference="imu_link">
-  <sensor name="imu_sensor" type="imu">
-    <always_on>true</always_on>
-    <update_rate>100.0</update_rate>
-    <topic>imu/data</topic>
-    <!-- Noise, bias and other parameters can be configured here -->
-  </sensor>
-</gazebo>
+### 1.2 IMU sensor (Gazebo — `p3dx_gazebo/urdf/p3dx_gz.urdf.xacro`)
+
+```xml
+  <gazebo reference="imu_link">
+    <sensor name="p3dx_imu" type="imu">
+      <always_on>true</always_on>
+      <update_rate>200</update_rate>
+      <topic>imu/data</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>2e-4</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>2e-4</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>2e-4</stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>1.7e-2</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>1.7e-2</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>1.7e-2</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
 ```
 
 **What this does:**
@@ -68,47 +85,64 @@ XML IMU plugin (conceptual)
   - Angular velocity.
   - Linear acceleration.
 - The topic name (`imu/data`) matches what `robot_localization` expects in `dual_ekf_navsat_params.yaml`.
+- The world must declare the `gz-sim-imu-system` (Sonoma Raceway does).
 
 This IMU data is then fused by both the local and global EKF filters.
 
 
-### 1.2 GPS (NavSat) plugin in URDF
-
-The GPS is attached to a link (e.g., `gps_link`) and uses a NavSat plugin to publish `sensor_msgs/NavSatFix` on `/gps/fix`.
-
-A simplified conceptual snippet:
+### 1.3 GPS sensor (Gazebo — `p3dx_gazebo/urdf/p3dx_gz.urdf.xacro`)
 
 ```xml
-XML GPS plugin (conceptual)
-<link name="gps_link">
-  <!-- Visual/collision omitted -->
-</link>
-
-<joint name="gps_joint" type="fixed">
-  <parent link="base_link"/>
-  <child link="gps_link"/>
-  <origin xyz="0.0 0.0 0.2" rpy="0 0 0"/>
-</joint>
-
-<gazebo reference="gps_link">
-  <sensor name="gps_sensor" type="navsat">
-    <always_on>true</always_on>
-    <update_rate>10.0</update_rate>
-    <topic>gps/fix</topic>
-    <!-- Noise, horizontal/vertical accuracy, etc. -->
-  </sensor>
-</gazebo>
+  <gazebo reference="gps_link">
+    <sensor name="navsat" type="navsat">
+      <always_on>true</always_on>
+      <update_rate>1</update_rate>
+      <topic>gps/fix</topic>
+      <gz_frame_id>gps_link</gz_frame_id>
+      <navsat>
+        <position_sensing>
+          <horizontal>
+            <!-- Units are DEGREES, not meters (sdformat issue #1572) -->
+            <noise type="gaussian"><mean>0.0</mean><stddev>0.0</stddev></noise>
+          </horizontal>
+          <vertical>
+            <noise type="gaussian"><mean>0.0</mean><stddev>0.0</stddev></noise>
+          </vertical>
+        </position_sensing>
+      </navsat>
+    </sensor>
+  </gazebo>
 ```
+
+### 1.4 Bridge entries (`p3dx_gazebo/config/bridge_config.yaml`)
+
+```yaml
+- ros_topic_name: "imu/data"
+  gz_topic_name: "imu/data"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "gps/fix"
+  gz_topic_name: "gps/fix"
+  ros_type_name: "sensor_msgs/msg/NavSatFix"
+  gz_type_name: "gz.msgs.NavSat"
+  direction: GZ_TO_ROS
+```
+
+Use the **OdometryPublisher** setup of [Better Odometry](odom_plugin) for `/odom` and `/tf`.
 
 **What this does:**
 
 - **`gps_link`** is a frame on the robot where the GPS antenna is located.
-- The **NavSat sensor** uses the world’s **spherical coordinates** (from `sonoma_raceway.sdf`) to compute:
+- The **NavSat sensor** (type `navsat`, updated by the world's `gz-sim-navsat-system`) uses the world’s **spherical coordinates** (from `sonoma_raceway.sdf`) to compute:
   - Latitude, longitude, altitude.
 - It publishes `sensor_msgs/NavSatFix` on `gps/fix`.
 - This topic is consumed by `navsat_transform_node` in `ras_navigation`.
 
-Together, the IMU and GPS plugins provide the raw data that the EKF and Nav2 need.
+Together, the IMU and GPS sensors provide the raw data that the EKF and Nav2 need.
+
+> 💡 The GPS publishes at only **1 Hz** — like many real receivers. The EKF fills the gaps with odometry and IMU at 30 Hz.
 
 
 ---
@@ -121,9 +155,7 @@ This file configures:
 - `ekf_filter_node_map` (global EKF).
 - `navsat_transform` (GPS to odometry conversion).
 
-### 2.1 Full File
-
-dual_ekf_navsat_params.yaml
+### 2.1 Full File — `ras_navigation/config/dual_ekf_navsat_params.yaml`
 ```yaml
 ekf_filter_node_odom:
   ros__parameters:
@@ -443,9 +475,16 @@ This file configures Nav2 for:
 - MPPI controller.
 - Waypoint follower, collision monitor, docking, etc.
 
-### 3.1 Full File (key parts)
+### 3.1 Key parts of `nav2_no_map_params.yaml`
 
-nav2_no_map_params.yaml
+The complete file is long (~400 lines, it includes the MPPI controller). Download it from the course repository:
+
+```bash
+cd ~/ras_ws/src/ras_navigation/config
+wget https://raw.githubusercontent.com/gdiaz-guevara/ros_applications/main/ras_navigation/config/nav2_no_map_params.yaml
+```
+
+(or copy it from your clone: `cp ~/ros_applications/ras_navigation/config/nav2_no_map_params.yaml .`). These are the parts that matter for outdoor navigation:
 ```yaml
 bt_navigator:
   ros__parameters:
@@ -474,7 +513,10 @@ controller_server:
     progress_checker_plugins: ["progress_checker"]
     goal_checker_plugins: ["general_goal_checker"]
     controller_plugins: ["FollowPath"]
-    # MPPI controller configuration omitted here for brevity (see full file above)
+    FollowPath:
+      plugin: "nav2_mppi_controller::MPPIController"
+      motion_model: "DiffDrive"
+      # ... time_steps, model_dt, batch_size, vx_max, wz_max, critics (see the full file)
 
 local_costmap:
   local_costmap:
@@ -611,8 +653,8 @@ This costmap is used by the global planner to compute paths between waypoints in
 
 All these components together form the full Nav2 stack for outdoor navigation.
 
-# Navigation
+---
 
-- [Back to Home](Home)
-- [Before: Nav Sat Concepts](nav_sat_concepts)
-- [Next: Nav Sat Integration](nav_sat_integration)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Concepts: GPS & EKF](nav_sat_concepts) | [7 · Outdoor Navigation](nav_sat_concepts) | [Integration & Run](nav_sat_integration) |

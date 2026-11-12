@@ -1,6 +1,6 @@
-# README_CONCEPTS.md
+🏠 [Home](Home) › **7 · Outdoor Navigation**
 
-## Outdoor Navigation, GPS Localization and Kalman Filtering on P3DX
+# Outdoor Navigation: GPS, Kalman Filters and Nav2 without a map
 
 This document introduces the **core concepts** behind the outdoor navigation stack used with the P3DX robot, implemented across three ROS 2 packages:
 
@@ -18,6 +18,27 @@ Conceptually, we will cover:
 - How Nav2 uses these concepts to navigate without a static map in large outdoor worlds.
 
 This is meant as a **first exposure** to these ideas, so it is intentionally detailed and explanatory.
+
+The complete system you will run at the end of the module:
+
+```mermaid
+flowchart LR
+    subgraph GZ["Gazebo — Sonoma Raceway"]
+      OP["OdometryPublisher"]; IMU["IMU sensor"]; GPS["NavSat sensor"]; L["GPU LiDAR"]
+    end
+    OP -- "/odom" --> EL["EKF local<br/>(odom frame)"]
+    IMU -- "/imu/data" --> EL
+    OP -- "/odom" --> EG["EKF global<br/>(map frame)"]
+    IMU -- "/imu/data" --> EG
+    GPS -- "/gps/fix" --> NT["navsat_transform"]
+    IMU -- "/imu/data" --> NT
+    EG -- "/odometry/global" --> NT
+    NT -- "/odometry/gps" --> EG
+    EG -- "TF map → odom" --> N2["Nav2<br/>(rolling costmaps, MPPI)"]
+    L -- "/scan" --> N2
+    WP["GPS waypoints<br/>(lat, lon)"] --> N2
+    N2 -- "/cmd_vel" --> GZ
+```
 
 
 ---
@@ -82,16 +103,15 @@ ras_navigation/
 
 ### 0.2 Conceptual role of each package
 
-- **`rasbot_description`**  
+- **`rasbot_description`**
   - Defines the **P3DX robot model** using Xacro/URDF.
-  - Contains the **IMU and GPS plugins** attached to the robot links.
+  - Defines the **sensor frames** (`imu_link`, `gps_link`, `rplidar_link`) as links + fixed joints.
   - Provides a `display.launch.py` to visualize the robot in RViz.
-  - This is where the **sensor frames** (`imu_link`, `gps_link`, `base_link`, etc.) are defined.
 
-- **`p3dx_gazebo`**  
+- **`p3dx_gazebo`**
   - Integrates the P3DX into **Gazebo Sim**.
+  - Contains the **IMU and GPS (NavSat) sensors** attached to those frames (`p3dx_gz.urdf.xacro`).
   - Provides **worlds** (e.g., `sonoma_raceway.sdf`) with **spherical coordinates** for GPS.
-  - Spawns the robot using `p3dx_gz.urdf.xacro` and connects it to Gazebo systems.
   - Bridges topics between Gazebo and ROS 2 (via `bridge_config.yaml`).
 
 - **`ras_navigation`**  
@@ -130,7 +150,7 @@ Because of this, outdoor navigation typically relies on:
 In this project:
 
 - The **world** (e.g., `sonoma_raceway.sdf` in `p3dx_gazebo/worlds`) is configured with **spherical coordinates** so that GPS makes sense.
-- The **robot** (URDF in `rasbot_description/urdf`) includes IMU and GPS plugins.
+- The **robot** has `imu_link` and `gps_link` frames (URDF in `rasbot_description`) and IMU/NavSat sensors on them (`p3dx_gazebo/urdf/p3dx_gz.urdf.xacro`).
 - The **navigation stack** (in `ras_navigation`) fuses all of this into a global pose and uses Nav2 to move the robot.
 
 
@@ -182,7 +202,7 @@ The **dual EKF** in `ras_navigation/config/dual_ekf_navsat_params.yaml` is respo
 In simulation:
 
 - The world (e.g., `sonoma_raceway.sdf` in `p3dx_gazebo/worlds`) is configured with **spherical coordinates** (latitude, longitude, elevation).
-- A **NavSat plugin** attached to the robot (in `rasbot_description` URDF) simulates a GPS sensor that publishes `sensor_msgs/NavSatFix` messages on a topic like `gps/fix`.
+- A **NavSat sensor** attached to `gps_link` (in `p3dx_gz.urdf.xacro`) simulates a GPS receiver; through the bridge it becomes `sensor_msgs/NavSatFix` on `/gps/fix`.
 
 In real robots:
 
@@ -216,7 +236,7 @@ Nav2 and `robot_localization` do not work directly in latitude/longitude. They n
 This is handled by `navsat_transform_node` (configured in `dual_ekf_navsat_params.yaml`):
 
 - It subscribes to:
-  - `gps/fix` (latitude, longitude, altitude) from the GPS plugin in `rasbot_description`.
+  - `gps/fix` (latitude, longitude, altitude) from the GPS sensor.
   - `imu/data` (orientation, angular velocity, linear acceleration) from the IMU plugin.
   - An odometry topic (e.g., `odometry/global`) from the global EKF.
 - It uses the robot’s orientation and an initial datum to convert GPS coordinates into a local Cartesian frame.
@@ -235,79 +255,65 @@ This `odometry/gps` is then fused by the **global EKF** to anchor the robot’s 
 
 A **Kalman Filter** is a recursive estimator for linear systems with Gaussian noise. It maintains:
 
-- A **state vector** \( x \) (e.g., position, velocity, orientation).
-- A **covariance matrix** \( P \) representing uncertainty.
+- A **state vector** $x$ (e.g., position, velocity, orientation).
+- A **covariance matrix** $P$ representing uncertainty.
 
 At each time step, it performs two phases:
 
 1. **Prediction (Time Update)**  
    - Uses a motion model to predict the next state:
-     
 
-\[
-     x_{k|k-1} = F x_{k-1|k-1} + B u_k
-     \]
-
+$$
+x_{k|k-1} = F x_{k-1|k-1} + B u_k
+$$
 
    - Updates the covariance:
-     
 
-\[
-     P_{k|k-1} = F P_{k-1|k-1} F^T + Q
-     \]
-
+$$
+P_{k|k-1} = F P_{k-1|k-1} F^T + Q
+$$
 
    - Here:
-     - \( F \) is the state transition matrix.
-     - \( B \) is the control input matrix.
-     - \( u_k \) is the control input (e.g., commanded velocities).
-     - \( Q \) is the process noise covariance.
+     - $F$ is the state transition matrix.
+     - $B$ is the control input matrix.
+     - $u_k$ is the control input (e.g., commanded velocities).
+     - $Q$ is the process noise covariance.
 
 2. **Correction (Measurement Update)**  
-   - Incorporates sensor measurements \( z_k \):
+   - Incorporates sensor measurements $z_k$:
      - Innovation:
-       
 
-\[
-       y_k = z_k - H x_{k|k-1}
-       \]
-
+$$
+y_k = z_k - H x_{k|k-1}
+$$
 
      - Innovation covariance:
-       
 
-\[
-       S_k = H P_{k|k-1} H^T + R
-       \]
-
+$$
+S_k = H P_{k|k-1} H^T + R
+$$
 
      - Kalman gain:
-       
 
-\[
-       K_k = P_{k|k-1} H^T S_k^{-1}
-       \]
-
+$$
+K_k = P_{k|k-1} H^T S_k^{-1}
+$$
 
      - Updated state:
-       
 
-\[
-       x_{k|k} = x_{k|k-1} + K_k y_k
-       \]
-
+$$
+x_{k|k} = x_{k|k-1} + K_k y_k
+$$
 
      - Updated covariance:
-       
 
-\[
-       P_{k|k} = (I - K_k H) P_{k|k-1}
-       \]
-
+$$
+P_{k|k} = (I - K_k H) P_{k|k-1}
+$$
 
    - Here:
-     - \( H \) is the measurement matrix.
-     - \( R \) is the measurement noise covariance.
+     - $H$ is the measurement matrix.
+     - $R$ is the measurement noise covariance.
 
 Intuitively:
 
@@ -336,16 +342,16 @@ Robots are nonlinear systems (e.g., orientation, trigonometric motion models). T
 
 The typical state vector in `robot_localization` is:
 
-- Position: \( x, y, z \)
+- Position: $x, y, z$
 - Orientation: roll, pitch, yaw
-- Linear velocity: \( v_x, v_y, v_z \)
-- Angular velocity: \( \omega_x, \omega_y, \omega_z \)
-- Linear acceleration: \( a_x, a_y, a_z \)
+- Linear velocity: $v_x, v_y, v_z$
+- Angular velocity: $\omega_x, \omega_y, \omega_z$
+- Linear acceleration: $a_x, a_y, a_z$
 
 In 2D mode (`two_d_mode: true`), the filter:
 
 - Constrains motion to a plane (e.g., z = 0, roll = 0, pitch = 0).
-- Focuses on \( x, y, yaw \) and their velocities.
+- Focuses on $x, y, yaw$ and their velocities.
 
 This is exactly how the filters in `dual_ekf_navsat_params.yaml` are configured: they run in 2D, which is appropriate for a ground robot like the P3DX.
 
@@ -375,7 +381,7 @@ By fusing them:
 In this project:
 
 - Odometry comes from Gazebo (via `p3dx_gazebo` and the robot’s wheel joints).
-- IMU and GPS come from plugins defined in `rasbot_description` URDF.
+- IMU and GPS come from the sensors defined in `p3dx_gazebo/urdf/p3dx_gz.urdf.xacro`.
 - The fusion is configured in `ras_navigation/config/dual_ekf_navsat_params.yaml`.
 
 
@@ -484,9 +490,30 @@ The result is:
 - It avoids obstacles using local sensing.
 - It maintains a globally consistent pose via GPS and EKF.
 
-All of this is configured in `ras_navigation/config/nav2_no_map_params.yaml` and launched via `ras_navigation/launch/nav2_robot.launch.py` and `gps_waypoint_follower.launch.py`.
+All of this is configured in `ras_navigation/config/nav2_no_map_params.yaml` and launched via `gps_waypoint_follower.launch.py` (see [Integration](nav_sat_integration)).
 
-# Navigation
+### 5.3 From GPS coordinates to a Nav2 goal
 
-- [Back to Home](Home)
-- [Next: Nav Sat Config](nav_sat_config)
+How does a waypoint given as *(latitude, longitude)* become a goal Nav2 understands?
+
+```mermaid
+sequenceDiagram
+    participant U as Your script
+    participant W as waypoint_follower
+    participant N as navsat_transform
+    participant B as bt_navigator
+    U->>W: FollowGPSWaypoints [(lat, lon), ...]
+    W->>N: service /fromLL (lat, lon)
+    N-->>W: (x, y) in the map frame
+    W->>B: NavigateToPose (x, y) — one per waypoint
+    B-->>W: succeeded
+    W-->>U: result
+```
+
+`navsat_transform` knows the **datum** (the lat/lon of the map origin, fixed at start‑up) and converts in both directions (`/fromLL`, `/toLL` services).
+
+---
+
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [📝 Nav2 Activity](nav_activity) | [7 · Outdoor Navigation](nav_sat_concepts) | [Configuration](nav_sat_config) |
