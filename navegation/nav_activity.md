@@ -113,18 +113,6 @@ It uses a special Behavior Tree (`follow_point.xml`) that **re‑plans continuou
 
 ---
 
-# Evaluation
-
-| Activity | Criterion | Points |
-|----------|-----------|--------|
-| 1 | Screenshots, explanation and measurements | 25 |
-| 2 | Dynamic following video + BT explanation | 30 |
-| 3 | Navigation package on own robot | 30 |
-| 3 | Waypoint script | 15 |
-| ⭐ | MPPI comparison | +10 |
-
----
-
 | ⬅️ Previous | Module | Next ➡️ |
 |:--|:--:|--:|
 | [Nav2 Servers & Launch](nav2_plugins) | [6 · Nav2](nav_overview) | **Next module:** [Concepts: GPS & EKF](nav_sat_concepts) |

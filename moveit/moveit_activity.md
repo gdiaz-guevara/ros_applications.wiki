@@ -112,18 +112,6 @@ Take the **6‑DOF arm** you modeled in [URDF Activity 4](Activity-urdf) (and pu
 - Your packages: `nao_left_arm.py` + launch, the updated `nao.srdf`, `<my_arm>_moveit_config`
 - Video (2–3 min): Part 2 script, Part 3 obstacle avoidance and both arms, Part 4 your own arm moving with MoveIt
 - PDF report: screenshots and answers of Parts 1 and 3
-
-# Evaluation
-
-| Criterion | Points |
-|-----------|--------|
-| Part 1 — RViz exploration with explanations | 10 |
-| Part 2 — left arm script (named + joint + Cartesian goals) | 25 |
-| Part 3 — obstacle from code + both arms | 25 |
-| Part 4 — MoveIt connected to your own arm | 35 |
-| Report and video | 5 |
-| ⭐ Each bonus | +10 |
-
 ---
 
 | ⬅️ Previous | Module | Next ➡️ |

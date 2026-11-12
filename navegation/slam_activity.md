@@ -95,17 +95,6 @@ The arm does not navigate; it **moves the sensors** and the algorithm reconstruc
 4. Report: Part 1 table and answers, screenshots of every map
 5. **Demo video (2–4 min):** robot moving, SLAM running, map growing
 
-# Evaluation
-
-| Criterion | Points |
-|-----------|--------|
-| Part 1 — three maps + analysis | 20 |
-| Part 2 — LiDAR on the arm, visualized | 15 |
-| Part 3 — SLAM Toolbox on your robot | 25 |
-| Part 3 — second SLAM algorithm working | 30 |
-| Video and report | 10 |
-| ⭐ Each bonus | +5 |
-
 ---
 
 | ⬅️ Previous | Module | Next ➡️ |

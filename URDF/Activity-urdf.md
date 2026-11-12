@@ -197,18 +197,6 @@ Replace **every** hand‑written `<inertial>` of the P3DX by the `box_inertia` /
 - `rasbot_description` with the activity files and `<team>_description` (Git link or zip)
 - PDF report with RViz screenshots of Activities 1–5, the `view_frames` tree of Activity 5 and the `xacro` commands you used
 
-# Evaluation
-
-| Criterion | Points |
-|-----------|--------|
-| Activity 1 — Hokuyo with properties | 15 |
-| Activity 2 — Velodyne + working conditional | 15 |
-| Activity 3 — RealSense with correct optical frame | 15 |
-| Activity 4 — 6‑DOF arm with macros | 25 |
-| Activity 5 — Own robot design | 25 |
-| Report and code quality | 5 |
-| ⭐ Extras | +5 each |
-
 ---
 
 | ⬅️ Previous | Module | Next ➡️ |

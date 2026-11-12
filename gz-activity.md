@@ -124,17 +124,6 @@ The robot must drive forward when you press `i`, and `/odom` must agree with wha
 - Screenshots: robot in Gazebo, RViz with RobotModel + TF, `rqt_graph`
 - `ros2 topic echo /joint_states --once` output
 - 1–2 paragraphs: what you built, what worked, what you would improve
-
-# Evaluation
-
-| Criterion | Points |
-|-----------|--------|
-| Part 1 — arm visible, joints in `/joint_states` and TF | 35 |
-| Part 2 — robot spawns with a single launch command | 25 |
-| Part 2 — DiffDrive (A) or joint publishing (B) working | 25 |
-| Report and screenshots | 15 |
-| ⭐ JointPositionController controlled from ROS 2 | +10 |
-
 ---
 
 | ⬅️ Previous | Module | Next ➡️ |

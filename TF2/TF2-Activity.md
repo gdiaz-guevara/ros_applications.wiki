@@ -150,17 +150,6 @@ t = tf_buffer.lookup_transform_full(
 - Your `learning_tf2_py` package (zip or Git link)
 - A short report (PDF) with: RViz screenshots for Activities 1, 2 and 4, the `view_frames` diagram, and the answers to Activities 3 and 5
 
-## Evaluation
-
-| Criterion | Points |
-|-----------|--------|
-| Activities 1–2 work (static + dynamic with both modes) | 30 |
-| Activity 3 — correct execution and explanation | 20 |
-| Activity 4 — tree with ≥ 5 frames + diagram | 20 |
-| Activity 5 — correct diagnosis | 20 |
-| Code quality (clear names, comments, `setup.py` correct) | 10 |
-| ⭐ Extra activities | +10 each |
-
 ---
 
 | ⬅️ Previous | Module | Next ➡️ |

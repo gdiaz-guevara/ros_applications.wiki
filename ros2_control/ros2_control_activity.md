@@ -118,18 +118,6 @@ Add a second controller to the Jackal: `velocity_controllers/JointGroupVelocityC
   - answers to the questions of Parts 1 and 3
   - calibration table and explanation of Part 2
   - screenshots of `ros2 control list_controllers` and `list_hardware_interfaces` for the Jackal
-
-# Evaluation
-
-| Criterion | Points |
-|-----------|--------|
-| Part 1 — choreography (≥ 15 s, 3 controllers, all `error_code` 0, NAO standing) | 25 |
-| Part 2 — Jackal driven by `diff_drive_controller` | 30 |
-| Part 2 — odometry calibration with before/after table and explanation | 20 |
-| Part 3 — controller switching + answers | 15 |
-| Report and video | 10 |
-| ⭐ Each bonus challenge | +10 |
-
 ---
 
 | ⬅️ Previous | Module | Next ➡️ |

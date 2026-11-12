@@ -91,17 +91,6 @@ Inside `<gui>` include at least:
 - The output of `gz topic -e -t <topic> -n 1` for each sensor (text file)
 - 1 page: which system each sensor needed and one problem you had to debug
 
-# 7. Evaluation
-
-| Criterion | Points |
-|-----------|--------|
-| World valid, correct systems and spherical coordinates | 20 |
-| Six sensors publishing with unique topics | 40 |
-| Custom GUI with the required plugins | 20 |
-| All data visible in the GUI (screenshot) | 15 |
-| Report | 5 |
-| ⭐ Each extra challenge | +5 |
-
 ---
 
 | ⬅️ Previous | Module | Next ➡️ |

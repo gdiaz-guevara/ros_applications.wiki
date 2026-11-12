@@ -105,17 +105,6 @@ Measure for each: time to goal, path length (`ros2 bag record /odom`), minimum d
 
 ---
 
-# Evaluation
-
-| Criterion | Points |
-|-----------|--------|
-| Part 1 — camera cloud in RViz + obstacle avoidance video | 40 |
-| Part 2 — rear laser, Novatel, Flea3 | 30 |
-| Part 3 — controller comparison table + recommendation | 30 |
-| ⭐ Each bonus | +10 |
-
----
-
 | ⬅️ Previous | Module | Next ➡️ |
 |:--|:--:|--:|
 | [Outdoor: 3D NavMap](easynav_outdoor) | [8 · Jackal + EasyNav](jackal_description) | **Next module:** [ros2_control Overview](ros2_control_overview) |
