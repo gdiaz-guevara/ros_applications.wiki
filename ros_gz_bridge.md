@@ -1,136 +1,117 @@
-# ROS 2 + Gazebo Sim Integration (P3DX)
+🏠 [Home](Home) › **4 · ROS 2 ↔ Gazebo**
 
-This module teaches how to integrate the Pioneer 3‑DX robot with Gazebo Sim using ROS 2 and the official ros_gz_bridge.  
-By the end of this lesson, you will be able to:
+# ROS 2 ↔ Gazebo Sim Integration (P3DX)
 
-- load a robot into Gazebo Sim  
-- connect Gazebo topics to ROS 2 topics  
-- publish velocity commands from ROS 2  
-- receive odometry, joint states, and TF from Gazebo  
-- launch a complete simulation using a single launch file  
+In this module the Pioneer 3‑DX you modeled in URDF comes alive: it is spawned in Gazebo, it drives when ROS 2 publishes `cmd_vel`, and Gazebo sends back odometry, joint states and TF to ROS 2.
 
-------------------------------------------------------------
+**By the end of this page you will:**
 
-# 1. What is ros_gz_bridge?
+- create the `p3dx_gazebo` package
+- add Gazebo plugins (DiffDrive, JointStatePublisher) to the robot
+- configure `ros_gz_bridge` to connect Gazebo topics ↔ ROS 2 topics
+- launch everything with **one** command and drive the robot with the keyboard
 
-ros_gz_bridge is the communication layer between:
+**Prerequisites:** the complete `rasbot_description` package ([URDF module](Introduction_to_URDF)) and the [Gazebo module](intro_gazebo_sim).
 
-- Gazebo Sim (GZ Transport)  
-- ROS 2 (rclcpp / rclpy)  
+---
 
-It translates messages between:
+# 1. The big picture
 
-- gz.msgs.*  
-- ros_msgs/*  
+Gazebo and ROS 2 are **two different middlewares** (gz‑transport and DDS). They cannot see each other's topics. `ros_gz_bridge` is a ROS 2 node that subscribes on one side and republishes on the other, converting the message types (`gz.msgs.Twist` ↔ `geometry_msgs/msg/Twist`, …).
 
-This allows ROS 2 nodes to:
+```mermaid
+flowchart LR
+    subgraph ROS2["ROS 2 (DDS)"]
+      TK["teleop_twist_keyboard"]
+      RSP["robot_state_publisher"]
+      RV["RViz2"]
+    end
+    subgraph BR["ros_gz_bridge"]
+      direction TB
+      b1["cmd_vel  ROS → GZ"]
+      b2["odom, tf, joint_states, clock  GZ → ROS"]
+    end
+    subgraph GZ["Gazebo Sim (gz-transport)"]
+      DD["DiffDrive plugin"]
+      JSP["JointStatePublisher plugin"]
+    end
+    TK -- "/cmd_vel" --> b1 --> DD
+    DD -- "odom, tf" --> b2
+    JSP -- "joint_states" --> b2
+    b2 -- "/odom /tf /joint_states /clock" --> RSP & RV
+    RSP -- "/robot_description" --> CR["ros_gz_sim create<br/>(spawns the robot)"] --> GZ
+```
 
-- receive /odom  
-- receive /joint_states  
-- receive /tf  
-- send /cmd_vel  
-- read sensor data  
+Who publishes each part of the TF tree:
 
-Official repository:  
-https://github.com/gazebosim/ros_gz
+```mermaid
+flowchart LR
+    odom -- "DiffDrive (via bridge)" --> base_link
+    base_link -- "robot_state_publisher<br/>(fixed joints → /tf_static)" --> top_plate
+    base_link -- "robot_state_publisher<br/>(wheels, using /joint_states)" --> p3dx_left_wheel
+```
 
-------------------------------------------------------------
+---
 
-# 2. The P3DX Robot Description
-
-The robot description already exists in your workspace:
-
-rasbot_description/
-
-It contains the following xacro files:
-
-- p3dx_base.urdf.xacro  
-- p3dx_wheels.urdf.xacro  
-- p3dx_sonars.urdf.xacro  
-- p3dx_caster.urdf.xacro  
-- p3dx_materials.urdf.xacro  
-- p3dx.urdf.xacro  
-
-These files define:
-
-- links  
-- joints  
-- sensors  
-- geometry  
-- materials  
-
-This is the real robot description.  
-Now we will create the simulation version.
-
-------------------------------------------------------------
-
-# 3. Creating the p3dx_gazebo Package
-
-Create a new package:
+# 2. Create the `p3dx_gazebo` package
 
 ```bash
+cd ~/ras_ws/src
 ros2 pkg create p3dx_gazebo --build-type ament_cmake
+cd p3dx_gazebo
+rm -rf include src
+mkdir -p config launch urdf worlds models
 ```
 
-Folder structure:
+Final structure:
 
 ```text
-p3dx_gazebo
-    └──config
-        └──bridge_config.yaml
-    └──launch
-        └──p3dx_gz.launch.py
-    └──urdf
-        └──p3dx_gz.urdf.xacro
-        └──robot_material_support.xacro
-    └──worlds
-        └──empty.sdf
-    └──CMakeLists.txt
+p3dx_gazebo/
+├── CMakeLists.txt
+├── package.xml
+├── config/bridge_config.yaml        ← topic mappings
+├── launch/p3dx_gz.launch.py         ← one command to start everything
+├── urdf/p3dx_gz.urdf.xacro          ← robot + Gazebo plugins
+├── urdf/robot_material_support.xacro← colors in Gazebo
+├── worlds/empty.sdf                 ← simulation world
+└── models/                          ← extra Gazebo models (used later)
 ```
 
-CMakeLists.txt:
+## CMakeLists.txt
 
-```text
+```cmake
 cmake_minimum_required(VERSION 3.8)
 project(p3dx_gazebo)
 
 find_package(ament_cmake REQUIRED)
-find_package(gz-cmake3 REQUIRED)
-
-gz_find_package(gz-plugin2 REQUIRED COMPONENTS register)
-set(GZ_PLUGIN_VER ${gz-plugin2_VERSION_MAJOR})
-
-gz_find_package(gz-sim8 REQUIRED)
-set(GZ_SIM_VER ${gz-sim8_VERSION_MAJOR})
 
 install(
-  DIRECTORY
-    config
-    launch
-    urdf
-    worlds
-  DESTINATION
-    share/${PROJECT_NAME}/
+  DIRECTORY config launch urdf worlds models
+  DESTINATION share/${PROJECT_NAME}/
 )
 
 ament_package()
 ```
-------------------------------------------------------------
 
-# 4. Creating robot_material_support.xacro
+> ⚠️ `install(DIRECTORY …)` fails if a folder does not exist. Keep the (empty) `models/` folder — add a `.gitkeep` file inside if you use Git.
 
-This file defines the materials and colors for each link of the P3DX.
+## package.xml dependencies
 
-You must assign:
+Add before `<export>`:
 
-- base color  
-- wheel color  
-- sonar color  
-- caster color  
+```xml
+<exec_depend>rasbot_description</exec_depend>
+<exec_depend>ros_gz_sim</exec_depend>
+<exec_depend>ros_gz_bridge</exec_depend>
+<exec_depend>robot_state_publisher</exec_depend>
+<exec_depend>xacro</exec_depend>
+```
 
-This ensures the robot looks correct in Gazebo.
+---
 
-You must complete the color, this is an example
+# 3. Gazebo colors — `robot_material_support.xacro`
+
+Gazebo renders the materials declared inside `<gazebo reference="link">` blocks with full PBR properties (ambient, diffuse, specular, emissive). Create `urdf/robot_material_support.xacro`:
 
 ```xml
 <?xml version="1.0"?>
@@ -146,77 +127,90 @@ You must complete the color, this is an example
         </material>
       </visual>
     </gazebo>
+    
 </robot>
 ```
 
-------------------------------------------------------------
+This example paints `base_link` blue. **Complete it**: add one `<gazebo reference="…">` block per link (`top_plate`, `p3dx_left_wheel`, `p3dx_right_wheel`, `p3dx_left_hubcap`, `caster_swivel`, `front_sonar`…) with the colors you prefer.
 
-# 5. Creating p3dx_gz.urdf.xacro
+---
 
-This is the simulation URDF.  
-It includes:
+# 4. The simulation robot — `p3dx_gz.urdf.xacro`
 
-- the real robot  
-- Gazebo plugins  
-- DiffDrive  
-- JointStatePublisher  
-- materials  
+We **do not copy** the robot: we include the real description and add only what Gazebo needs.
+
+Create `urdf/p3dx_gz.urdf.xacro`:
 
 ```xml
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="p3dx">
 
-    <xacro:include filename="$(find rasbot_description)/urdf/p3dx.urdf.xacro"/>
+  <!-- 1. The real robot description (links, joints, meshes) -->
+  <xacro:include filename="$(find rasbot_description)/urdf/p3dx.urdf.xacro"/>
 
-    <gazebo>
-        <plugin filename="gz-sim-diff-drive-system"
-                name="gz::sim::systems::DiffDrive">
+  <!-- 2. DiffDrive: listens to cmd_vel, turns the wheels, publishes odometry + TF -->
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system"
+            name="gz::sim::systems::DiffDrive">
+      <left_joint>p3dx_left_wheel_joint</left_joint>
+      <right_joint>p3dx_right_wheel_joint</right_joint>
 
-            <left_joint>p3dx_left_wheel_joint</left_joint>
-            <right_joint>p3dx_right_wheel_joint</right_joint>
+      <!-- distance between the two wheels: 2 x 0.158 m -->
+      <wheel_separation>0.316</wheel_separation>
+      <!-- must match the wheel collision cylinder radius -->
+      <wheel_radius>0.09</wheel_radius>
 
-            <wheel_separation>0.3</wheel_separation>
-            <wheel_radius>0.09</wheel_radius>
+      <topic>cmd_vel</topic>
 
-            <topic>cmd_vel</topic>
+      <odom_topic>odom</odom_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <tf_topic>tf</tf_topic>
+    </plugin>
+  </gazebo>
 
-            <odom_topic>odom</odom_topic>
-            <frame_id>odom</frame_id>
-            <child_frame_id>base_link</child_frame_id>
-            <odom_publish_frequency>30</odom_publish_frequency>
+  <!-- 3. JointStatePublisher: publishes the angle of every moving joint -->
+  <gazebo>
+    <plugin filename="gz-sim-joint-state-publisher-system"
+            name="gz::sim::systems::JointStatePublisher">
+      <topic>joint_states</topic>
+      <joint_name>p3dx_left_wheel_joint</joint_name>
+      <joint_name>p3dx_right_wheel_joint</joint_name>
+      <joint_name>base_caster_swivel_joint</joint_name>
+      <joint_name>caster_swivel_wheel_joint</joint_name>
+    </plugin>
+  </gazebo>
 
-            <tf_topic>/tf</tf_topic>
-        </plugin>
-    </gazebo>
-
-    <gazebo>
-        <plugin filename="gz-sim-joint-state-publisher-system"
-                name="gz::sim::systems::JointStatePublisher">
-            <topic>joint_states</topic>
-            <joint_name>p3dx_left_wheel_joint</joint_name>
-            <joint_name>p3dx_right_wheel_joint</joint_name>
-            <joint_name>base_caster_swivel_joint</joint_name>
-            <joint_name>caster_swivel_wheel_joint</joint_name>
-        </plugin>
-    </gazebo>
-
-    <xacro:include filename="$(find p3dx_gazebo)/urdf/robot_material_support.xacro"/>
+  <!-- 4. Gazebo colors -->
+  <xacro:include filename="$(find p3dx_gazebo)/urdf/robot_material_support.xacro"/>
 
 </robot>
 ```
-------------------------------------------------------------
 
-# 6. Creating the Empty World
+| DiffDrive parameter | Value | Where it comes from |
+|---------------------|-------|---------------------|
+| `left_joint` / `right_joint` | `p3dx_left_wheel_joint`… | Joint names in `p3dx_wheels.urdf.xacro` |
+| `wheel_separation` | 0.316 m | Wheels at y = ±0.158 |
+| `wheel_radius` | 0.09 m | Radius of the wheel collision cylinder |
+| `topic` | `cmd_vel` | Velocity input (`gz.msgs.Twist`) |
+| `odom_topic`, `tf_topic` | `odom`, `tf` | Odometry output and `odom → base_link` TF |
 
-Inside worlds/empty.sdf, paste the world you provided (the full GUI world).
+> ⚠️ Wrong `wheel_radius` / `wheel_separation` = wrong odometry: the robot in Gazebo moves differently from what `/odom` says, and SLAM/Nav2 will suffer. Always take them from the URDF.
 
-This world includes:
+---
 
-- physics  
-- sensors system  
-- GUI  
-- ground plane  
-- sun  
+# 5. The world — `worlds/empty.sdf`
+
+Use the custom‑GUI world of [GUI from Scratch](gui_from_scratch) — it already declares the **Physics, Sensors, UserCommands, SceneBroadcaster, Contact and Imu** systems, which we will need when we add a LiDAR and an IMU later:
+
+```bash
+cp ~/gz_ws/sdformat/custom_gui_world.sdf ~/ras_ws/src/p3dx_gazebo/worlds/empty.sdf
+```
+
+<details>
+<summary><b>📄 Or copy the complete <code>empty.sdf</code> (click to expand)</b></summary>
+
 ```xml
 <?xml version="1.0"?>
 <sdf version="1.9">
@@ -514,13 +508,26 @@ This world includes:
   </world>
 </sdf>
 ```
-------------------------------------------------------------
 
-# 7. Creating bridge_config.yaml
+</details>
 
-This file defines the ROS ↔ GZ topic mappings.
+---
+
+# 6. The bridge configuration — `config/bridge_config.yaml`
+
+Each entry maps **one topic** between the two worlds:
 
 ```yaml
+# ROS 2 <-> Gazebo topic bridge for the P3DX
+# GZ_TO_ROS : Gazebo publishes, ROS 2 subscribes
+# ROS_TO_GZ : ROS 2 publishes, Gazebo subscribes
+
+- ros_topic_name: "clock"
+  gz_topic_name: "clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
+
 - ros_topic_name: "joint_states"
   gz_topic_name: "joint_states"
   ros_type_name: "sensor_msgs/msg/JointState"
@@ -541,339 +548,228 @@ This file defines the ROS ↔ GZ topic mappings.
 
 - ros_topic_name: "cmd_vel"
   gz_topic_name: "cmd_vel"
-  ros_type_name: "geometry_msgs/msg/TwistStamped"
+  ros_type_name: "geometry_msgs/msg/Twist"
   gz_type_name: "gz.msgs.Twist"
   direction: ROS_TO_GZ
 ```
-------------------------------------------------------------
 
-# 8. Creating the Launch File p3dx_gz.launch.py
+| Topic | Why we need it |
+|-------|----------------|
+| `clock` | Simulation time. All nodes run with `use_sim_time: true` so their clocks follow Gazebo (pause the simulation → time stops) |
+| `joint_states` | Wheel angles → `robot_state_publisher` → wheel TF |
+| `odom` | Odometry from DiffDrive |
+| `tf` | `odom → base_link` from DiffDrive |
+| `cmd_vel` | Velocity commands from ROS 2 to DiffDrive |
 
-This launch file:
+> ⚠️ In ROS 2 Jazzy, `teleop_twist_keyboard` and Nav2 publish **`geometry_msgs/msg/Twist`** by default. If you bridge `cmd_vel` as `TwistStamped`, the types do not match and the robot will not move.
 
-- loads arguments  
-- loads the world  
-- loads the robot description  
-- spawns the robot  
-- starts the bridge  
-- starts robot_state_publisher  
+The complete list of supported type pairs: https://github.com/gazebosim/ros_gz/tree/jazzy/ros_gz_bridge
 
-imports:
+---
+
+# 7. The launch file — `launch/p3dx_gz.launch.py`
+
 ```python
 import os
+
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (AppendEnvironmentVariable, DeclareLaunchArgument, SetEnvironmentVariable,
-                            IncludeLaunchDescription, SetLaunchConfiguration)
-from launch.conditions import IfCondition
-from launch.substitutions import PathJoinSubstitution, LaunchConfiguration, TextSubstitution
-from launch_ros.actions import Node
+from launch.actions import (AppendEnvironmentVariable, DeclareLaunchArgument,
+                            IncludeLaunchDescription)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
 from xacro import process_file
-from nav2_common.launch import ReplaceString
-```
 
-------------------------------------------------------------
-
-## 8.1 Launch Arguments
-
-```python
 ARGUMENTS = [
-    DeclareLaunchArgument('world_name', default_value='empty.sdf'),
-    DeclareLaunchArgument('ros_bridge', default_value='True'),
-    DeclareLaunchArgument('initial_pose_x', default_value='0.5'),
+    DeclareLaunchArgument('world_name', default_value='empty.sdf',
+                          description='World file inside p3dx_gazebo/worlds'),
+    DeclareLaunchArgument('initial_pose_x', default_value='0.0'),
     DeclareLaunchArgument('initial_pose_y', default_value='0.0'),
     DeclareLaunchArgument('initial_pose_z', default_value='0.1'),
     DeclareLaunchArgument('initial_pose_yaw', default_value='0.0'),
-    DeclareLaunchArgument('robot_description_topic', default_value='robot_description'),
-    DeclareLaunchArgument('rsp_frequency', default_value='30.0'),
     DeclareLaunchArgument('use_sim_time', default_value='true'),
-    DeclareLaunchArgument('entity', default_value='rasbot'),
-]
-```
-------------------------------------------------------------
-
-## 8.2 Loading the Robot Description
-
-```python
-def get_robot_description():
-    pkg_p3dx_gazebo = get_package_share_directory('p3dx_gazebo')
-    pkg_p3dx_description = get_package_share_directory('rasbot_description')
-    robot_description_path = os.path.join(pkg_p3dx_gazebo, 'urdf', 'p3dx_gz.urdf.xacro')
-    mappings = {}
-    robot_description_config = process_file(robot_description_path, mappings=mappings)
-    robot_desc = robot_description_config.toprettyxml(indent='  ')
-    robot_desc = robot_desc.replace(
-        'package://rasbot_description/', f'file://{pkg_p3dx_description}/'
-    )
-    return robot_desc
-```
-------------------------------------------------------------
-
-## 8.3 Launching Gazebo
-```python
-ld.add_action(
-    IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(gz_launch_path),
-        launch_arguments={
-            'gz_args': [world_path],
-            'on_exit_shutdown': 'True'
-        }.items(),
-    ),
-)
-```
-------------------------------------------------------------
-
-## 8.4 Clock Bridge
-
-```python
-ld.add_action(
-    Node(
-        package='ros_gz_bridge',
-        executable='parameter_bridge',
-        arguments=['/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock'],
-        output='screen',
-        namespace='p3dx_gz_sim',
-        condition=IfCondition(ros_bridge),
-    ),
-)
-```
-------------------------------------------------------------
-
-## 8.5 Robot State Publisher
-
-```python
-ld.add_action(
-    Node(
-        package='robot_state_publisher',
-        executable='robot_state_publisher',
-        name='robot_state_publisher',
-        output='both',
-        parameters=[
-            {
-                'use_sim_time': use_sim_time,
-                'publish_frequency':  rsp_frequency,
-                'robot_description': get_robot_description(),
-            }
-        ],
-        remappings=[
-            ('/tf', 'tf'),
-            ('/tf_static', 'tf_static'),
-        ],
-    ),
-)
-```
-------------------------------------------------------------
-
-## 8.6 Spawning the Robot
-
-```
-entity = LaunchConfiguration('entity')
-initial_pose_x = LaunchConfiguration('initial_pose_x')
-initial_pose_y = LaunchConfiguration('initial_pose_y')
-initial_pose_z = LaunchConfiguration('initial_pose_z')
-initial_pose_yaw = LaunchConfiguration('initial_pose_yaw')
-robot_description_topic = LaunchConfiguration('robot_description_topic')
-
-ld.add_action(
-    Node(
-        package='ros_gz_sim',
-        executable='create',
-        arguments=[
-            '-name', entity,
-            '-topic', robot_description_topic,
-            '-x', initial_pose_x,
-            '-y', initial_pose_y,
-            '-z', initial_pose_z,
-            '-R', '0',
-            '-P', '0',
-            '-Y', initial_pose_yaw,
-        ],
-        output='screen',
-    )
-)
-```
-------------------------------------------------------------
-
-## 8.7 Full Bridge
-
-```python
-bridge_config = ReplaceString(
-    source_file=bridge_config_file_path,
-    replacements={'<entity>': entity},
-)
-
-ld.add_action(
-    Node(
-        package='ros_gz_bridge',
-        executable='parameter_bridge',
-        output='screen',
-        parameters=[{
-            'config_file': bridge_config
-        }],
-    )
-)
-
-return ld
-```
-## 8.8 Launch File
-```python
-import os
-from ament_index_python.packages import get_package_share_directory
-from launch import LaunchDescription
-from launch.actions import (AppendEnvironmentVariable, DeclareLaunchArgument, SetEnvironmentVariable,
-                            IncludeLaunchDescription, SetLaunchConfiguration)
-from launch.conditions import IfCondition
-from launch.substitutions import PathJoinSubstitution, LaunchConfiguration, TextSubstitution
-from launch_ros.actions import Node
-from launch.launch_description_sources import PythonLaunchDescriptionSource
-from xacro import process_file
-from nav2_common.launch import ReplaceString
-
-ARGUMENTS = [
-    DeclareLaunchArgument('world_name', default_value='empty.sdf'),
-    DeclareLaunchArgument('ros_bridge', default_value='True'),
-    DeclareLaunchArgument('initial_pose_x', default_value='0.5'),
-    DeclareLaunchArgument('initial_pose_y', default_value='0.0'),
-    DeclareLaunchArgument('initial_pose_z', default_value='0.1'),
-    DeclareLaunchArgument('initial_pose_yaw', default_value='0.0'),
-    DeclareLaunchArgument('robot_description_topic', default_value='robot_description'),
-    DeclareLaunchArgument('rsp_frequency', default_value='30.0'),
-    DeclareLaunchArgument('use_sim_time', default_value='true'),
-    DeclareLaunchArgument('entity', default_value='rasbot'),
+    DeclareLaunchArgument('entity', default_value='p3dx',
+                          description='Name of the robot inside Gazebo'),
 ]
 
 
 def get_robot_description():
+    """Run xacro and return the URDF as a string."""
     pkg_p3dx_gazebo = get_package_share_directory('p3dx_gazebo')
-    pkg_p3dx_description = get_package_share_directory('rasbot_description')
-    robot_description_path = os.path.join(pkg_p3dx_gazebo, 'urdf', 'p3dx_gz.urdf.xacro')
-    mappings = {}
-    robot_description_config = process_file(robot_description_path, mappings=mappings)
-    robot_desc = robot_description_config.toprettyxml(indent='  ')
-    robot_desc = robot_desc.replace(
-        'package://rasbot_description/', f'file://{pkg_p3dx_description}/'
-    )
-    return robot_desc
+    pkg_description = get_package_share_directory('rasbot_description')
+    xacro_file = os.path.join(pkg_p3dx_gazebo, 'urdf', 'p3dx_gz.urdf.xacro')
+    robot_desc = process_file(xacro_file).toprettyxml(indent='  ')
+    # Gazebo does not understand package:// URIs -> use absolute file:// paths
+    return robot_desc.replace('package://rasbot_description/',
+                              f'file://{pkg_description}/')
 
 
 def generate_launch_description():
-    ld = LaunchDescription(ARGUMENTS)
     pkg_ros_gz_sim = get_package_share_directory('ros_gz_sim')
     pkg_p3dx_gazebo = get_package_share_directory('p3dx_gazebo')
-    gz_launch_path = PathJoinSubstitution([pkg_ros_gz_sim, 'launch', 'gz_sim.launch.py'])
-    world_name = LaunchConfiguration('world_name')
-    ros_bridge = LaunchConfiguration('ros_bridge')
-    world_path = PathJoinSubstitution([pkg_p3dx_gazebo,'worlds',world_name])
-    bridge_config_file_path = os.path.join(pkg_p3dx_gazebo, 'config', 'bridge_config.yaml')
 
-    ld.add_action(
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(gz_launch_path),
-            launch_arguments={
-                'gz_args': [world_path],
-                'on_exit_shutdown': 'True'
-            }.items(),
-        ),
-    )
-
-    ld.add_action(
-        Node(
-            package='ros_gz_bridge',
-            executable='parameter_bridge',
-            arguments=['/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock'],
-            output='screen',
-            namespace='p3dx_gz_sim',
-            condition=IfCondition(ros_bridge),
-        ),
-    )
-
+    world_path = PathJoinSubstitution(
+        [pkg_p3dx_gazebo, 'worlds', LaunchConfiguration('world_name')])
+    bridge_config = os.path.join(pkg_p3dx_gazebo, 'config', 'bridge_config.yaml')
     use_sim_time = LaunchConfiguration('use_sim_time')
-    rsp_frequency = LaunchConfiguration('rsp_frequency')
 
-    ld.add_action(
-        Node(
-            package='robot_state_publisher',
-            executable='robot_state_publisher',
-            name='robot_state_publisher',
-            output='both',
-            parameters=[
-                {
-                    'use_sim_time': use_sim_time,
-                    'publish_frequency':  rsp_frequency,
-                    'robot_description': get_robot_description(),
-                }
-            ],
-            remappings=[
-                ('/tf', 'tf'),
-                ('/tf_static', 'tf_static'),
-            ],
-        ),
-    )
+    ld = LaunchDescription(ARGUMENTS)
 
+    # 1. Let Gazebo find the models stored in p3dx_gazebo/models (model://...)
+    ld.add_action(AppendEnvironmentVariable(
+        'GZ_SIM_RESOURCE_PATH', os.path.join(pkg_p3dx_gazebo, 'models')))
 
-    entity = LaunchConfiguration('entity')
-    initial_pose_x = LaunchConfiguration('initial_pose_x')
-    initial_pose_y = LaunchConfiguration('initial_pose_y')
-    initial_pose_z = LaunchConfiguration('initial_pose_z')
-    initial_pose_yaw = LaunchConfiguration('initial_pose_yaw')
-    robot_description_topic = LaunchConfiguration('robot_description_topic')
+    # 2. Start Gazebo Sim with the selected world (-r = run immediately)
+    ld.add_action(IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(pkg_ros_gz_sim, 'launch', 'gz_sim.launch.py')),
+        launch_arguments={
+            'gz_args': ['-r ', world_path],
+            'on_exit_shutdown': 'True',
+        }.items(),
+    ))
 
-    ld.add_action(
-        Node(
-            package='ros_gz_sim',
-            executable='create',
-            arguments=[
-                '-name', entity,
-                '-topic', robot_description_topic,
-                '-x', initial_pose_x,
-                '-y', initial_pose_y,
-                '-z', initial_pose_z,
-                '-R', '0',
-                '-P', '0',
-                '-Y', initial_pose_yaw,
-            ],
-            output='screen',
-        )
-    )
+    # 3. robot_state_publisher: publishes /robot_description and the TF of
+    #    every joint (fixed joints + wheels using /joint_states)
+    ld.add_action(Node(
+        package='robot_state_publisher',
+        executable='robot_state_publisher',
+        name='robot_state_publisher',
+        output='screen',
+        parameters=[{
+            'use_sim_time': use_sim_time,
+            'robot_description': get_robot_description(),
+        }],
+    ))
 
-    bridge_config = ReplaceString(
-        source_file=bridge_config_file_path,
-        replacements={'<entity>': entity},
-    )
+    # 4. Spawn the robot in Gazebo reading /robot_description
+    ld.add_action(Node(
+        package='ros_gz_sim',
+        executable='create',
+        output='screen',
+        arguments=[
+            '-name', LaunchConfiguration('entity'),
+            '-topic', 'robot_description',
+            '-x', LaunchConfiguration('initial_pose_x'),
+            '-y', LaunchConfiguration('initial_pose_y'),
+            '-z', LaunchConfiguration('initial_pose_z'),
+            '-Y', LaunchConfiguration('initial_pose_yaw'),
+        ],
+    ))
 
-    ld.add_action(
-        Node(
-            package='ros_gz_bridge',
-            executable='parameter_bridge',
-            output='screen',
-            parameters=[{
-                'config_file': bridge_config
-            }],
-        )
-    )
+    # 5. ros_gz_bridge: connects Gazebo topics <-> ROS 2 topics
+    ld.add_action(Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='ros_gz_bridge',
+        output='screen',
+        parameters=[{'config_file': bridge_config,
+                     'use_sim_time': use_sim_time}],
+    ))
 
     return ld
 ```
-------------------------------------------------------------
 
-# 9. Running the Simulation
+What each block does:
+
+| Step | Action |
+|------|--------|
+| 1 | Adds `p3dx_gazebo/models` to `GZ_SIM_RESOURCE_PATH` so worlds can use `model://` (needed in the SLAM module) |
+| 2 | Starts Gazebo (`ros_gz_sim/gz_sim.launch.py`) with the chosen world; `-r` = run immediately |
+| 3 | `robot_state_publisher` publishes `/robot_description` and the TF of all joints |
+| 4 | `ros_gz_sim create` reads `/robot_description` and **spawns** the robot at the initial pose |
+| 5 | `parameter_bridge` loads `bridge_config.yaml` |
+
+`get_robot_description()` runs xacro in Python and replaces `package://rasbot_description/` by an absolute `file://` path, so Gazebo can always find the meshes.
+
+---
+
+# 8. Build and run
+
 ```bash
-colcon build  
-source install/setup.bash  
-ros2 launch p3dx_gazebo p3dx_gz.launch.py  
+cd ~/ras_ws
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch p3dx_gazebo p3dx_gz.launch.py
 ```
 
-You should now see:
+Useful launch arguments:
 
-- the P3DX robot in Gazebo  
-- /joint_states being published  
-- /odom being published  
-- /tf being published  
-- /cmd_vel controlling the robot  
+```bash
+ros2 launch p3dx_gazebo p3dx_gz.launch.py initial_pose_x:=1.0 initial_pose_yaw:=1.57
+ros2 launch p3dx_gazebo p3dx_gz.launch.py world_name:=my_world.sdf   # any file in worlds/
+```
 
-------------------------------------------------------------
-## Navigation
+## 8.1 Check the topics
 
-- [Back to Home](Home)  
-- [Next: Activity](gz-activity)
+```bash
+ros2 topic list
+```
+
+✅ **Checkpoint** — you must see at least:
+
+```text
+/clock  /cmd_vel  /joint_states  /odom  /robot_description  /tf  /tf_static
+```
+
+## 8.2 Drive it
+
+**Option A — keyboard** (new terminal, keep it focused):
+
+```bash
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+```
+
+`i` forward, `,` backward, `j`/`l` turn, `k` stop, `q`/`z` change speed.
+
+**Option B — one command**:
+
+```bash
+ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.3}, angular: {z: 0.3}}"
+```
+
+> ⚠️ DiffDrive keeps applying the **last command it received**. When you stop `ros2 topic pub` (Ctrl+C) the robot keeps moving! Send a zero command to stop it: `ros2 topic pub --once /cmd_vel geometry_msgs/msg/Twist "{}"`.
+
+✅ **Checkpoint**
+
+```bash
+ros2 topic echo /odom --field pose.pose.position     # x grows while driving forward
+ros2 run tf2_ros tf2_echo odom base_link             # same information as TF
+```
+
+(We measured: 0.3 m/s for ~4 s → `/odom` x ≈ 1.2 m.)
+
+## 8.3 See it in RViz2
+
+```bash
+rviz2 --ros-args -p use_sim_time:=true
+```
+
+- **Fixed Frame**: `odom`
+- Add **RobotModel** → *Description Topic* = `/robot_description`
+- Add **TF**
+- Add **Odometry** → topic `/odom` (draws arrows along the path)
+
+Drive the robot: the RViz model moves exactly like the Gazebo one, wheels included.
+
+---
+
+# 9. Troubleshooting
+
+| Symptom | Likely cause |
+|---------|--------------|
+| Robot does not appear in Gazebo | Look for `create` errors in the terminal; check `ros2 topic echo /robot_description --once` is not empty |
+| Robot is white / has no meshes | Meshes missing in `rasbot_description/meshes/p3dx` or package not rebuilt |
+| Robot does not move | `ros2 topic info /cmd_vel` must show the bridge as subscriber; check the type is `Twist`; is the simulation paused? |
+| RViz: "No transform from … to odom" | `/tf` not bridged, or RViz not using sim time |
+| Wheels not shown moving in RViz | `/joint_states` missing → check JointStatePublisher joint names |
+| Warnings about time jumping back | Some node without `use_sim_time:=true` |
+
+More in [Troubleshooting](Troubleshooting).
+
+---
+
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [📝 Gazebo Activity](gazebo_activity) | [4 · ROS 2 ↔ Gazebo](ros_gz_bridge) | [📝 Bridge Activity](gz-activity) |

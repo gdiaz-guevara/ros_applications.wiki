@@ -1,232 +1,142 @@
-# Activity — Gazebo Integration (Junior 2)
+🏠 [Home](Home) › [4 · ROS 2 ↔ Gazebo](ros_gz_bridge) › **Bridge Activity**
 
-This activity extends your previous URDF work. Now that you know how to model robots in URDF/Xacro, you will bring them into Gazebo Sim using ROS 2 and the ros_gz_bridge.
+# 📝 Activity — Gazebo Integration (Junior 2)
 
-You will complete two tasks:
+You know how to model robots in URDF/Xacro and how to bring the P3DX into Gazebo. Now you will integrate **your own robots** from the URDF activities:
 
-1. Integrate the 6‑DOF robotic arm from Activity 4 into Gazebo.  
-2. Integrate your custom robot from Activity 5 (Junior 2 Project) into Gazebo.
+1. The **6‑DOF arm** of [URDF Activity 4](Activity-urdf), mounted on the P3DX
+2. Your **Junior 2 robot** of [URDF Activity 5](Activity-urdf)
 
-The goal is to make your URDF robots appear and function inside Gazebo Sim.
+The goal is integration — the robots must appear, publish their state, and (for mobile robots) drive. Perfect dynamics are **not** required.
 
-------------------------------------------------------------
+---
 
-# 1. Activity 4 — 6‑DOF Robotic Arm in Gazebo
+# Part 1 — The 6‑DOF arm on the P3DX in Gazebo
 
-In Activity 4 (URDF module), you modeled a 6‑DOF robotic arm and attached it to the Pioneer robot.
+## Objective
 
-Original requirements:
+- The arm appears in Gazebo attached to the P3DX
+- All arm joints are published on `/joint_states` and the TF tree contains all arm links
+- The P3DX still drives with `cmd_vel`
 
-- At least 6 revolute joints  
-- At least 6 links  
-- Use macros for repeated patterns  
-- Use properties for link lengths, joint limits, and mounting height  
-- Attach the arm to the Pioneer using a fixed joint
+## Tasks
 
-Example:
+1. Include your arm in a simulation xacro, e.g. `p3dx_gazebo/urdf/p3dx_arm_gz.urdf.xacro` (copy of `p3dx_gz.urdf.xacro` + your arm include).
+2. Add every **non‑fixed** arm joint to the JointStatePublisher (replace with your real joint names):
+
 ```xml
-<joint name="arm_mount" type="fixed">
-  <origin xyz="0 0 0.25"/>
-  <parent link="top_plate"/>
-  <child link="arm_base_link"/>
+<gazebo>
+  <plugin filename="gz-sim-joint-state-publisher-system"
+          name="gz::sim::systems::JointStatePublisher">
+    <topic>joint_states</topic>
+    <joint_name>p3dx_left_wheel_joint</joint_name>
+    <joint_name>p3dx_right_wheel_joint</joint_name>
+    <joint_name>arm_joint_1</joint_name>
+    <joint_name>arm_joint_2</joint_name>
+    <joint_name>arm_joint_3</joint_name>
+    <joint_name>arm_joint_4</joint_name>
+    <joint_name>arm_joint_5</joint_name>
+    <joint_name>arm_joint_6</joint_name>
+  </plugin>
+</gazebo>
+```
+
+> 💡 If you list **no** `<joint_name>` at all, the plugin publishes **every** joint of the model.
+
+3. Add a launch argument (or a copy of the launch file) to load the new xacro.
+4. Launch and check:
+   - in Gazebo: robot + arm visible; the arm **falls by gravity** (normal: nothing holds the joints yet)
+   - in ROS 2: `ros2 topic echo /joint_states --once` lists the arm joints; `ros2 run tf2_tools view_frames` shows the arm links
+
+## ⭐ Bonus: hold the arm in position
+
+Add one `JointPositionController` per joint so the arm stays up, and command it from ROS 2 through the bridge:
+
+```xml
+<gazebo>
+  <plugin filename="gz-sim-joint-position-controller-system"
+          name="gz::sim::systems::JointPositionController">
+    <joint_name>arm_joint_2</joint_name>
+    <topic>arm_joint_2/cmd</topic>
+    <p_gain>50</p_gain>
+    <i_gain>0.1</i_gain>
+    <d_gain>5</d_gain>
+  </plugin>
+</gazebo>
+```
+
+```yaml
+- ros_topic_name: "arm_joint_2/cmd"
+  gz_topic_name: "arm_joint_2/cmd"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: ROS_TO_GZ
+```
+
+```bash
+ros2 topic pub --once /arm_joint_2/cmd std_msgs/msg/Float64 "{data: 0.8}"
+```
+
+---
+
+# Part 2 — Your Junior 2 robot in Gazebo
+
+Create a package `<team>_gazebo` (same structure as `p3dx_gazebo`).
+
+## Option A — Mobile robot
+
+1. Simulation xacro that includes your description and adds:
+   - **DiffDrive** with *your* joint names, wheel separation and radius (taken from your URDF!)
+   - **JointStatePublisher** with all non‑fixed joints
+   - Gazebo colors
+2. `bridge_config.yaml` with at least `clock`, `cmd_vel`, `odom`, `tf`, `joint_states`
+3. A launch file that starts Gazebo, `robot_state_publisher`, spawns the robot and starts the bridge
+4. Test:
+
+```bash
+ros2 topic echo /odom --once
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+```
+
+The robot must drive forward when you press `i`, and `/odom` must agree with what you see (drive 1 m and compare).
+
+## Option B — Robotic arm
+
+1. Fix the base to the world so the arm does not fall over:
+
+```xml
+<link name="world"/>
+<joint name="world_to_base" type="fixed">
+  <parent link="world"/>
+  <child link="base_link"/>
 </joint>
 ```
-Now you will integrate this arm into Gazebo.
 
-## 1.1 Objective
+2. JointStatePublisher (+ ⭐ JointPositionController for each joint)
+3. Launch file + bridge as in Option A
+4. Verify `/joint_states` and the TF tree
 
-- Your 6‑DOF arm must appear in Gazebo attached to the Pioneer.  
-- All arm joints must be published in joint_states.  
-- The TF tree must include all arm links.  
-- The robot must load without errors in Gazebo.
+---
 
-## 1.2 Tasks
+# Deliverables
 
-1. Ensure your arm is included in the simulation xacro (for example p3dx_gz.urdf.xacro or your equivalent simulation file).
+- Simulation xacro(s), `bridge_config.yaml`, launch file(s)
+- Screenshots: robot in Gazebo, RViz with RobotModel + TF, `rqt_graph`
+- `ros2 topic echo /joint_states --once` output
+- 1–2 paragraphs: what you built, what worked, what you would improve
 
-2. Verify that the arm is attached to the Pioneer using a fixed joint and that all links and joints are correctly defined.
+# Evaluation
 
-3. Add all non‑fixed arm joints to the JointStatePublisher plugin inside your simulation xacro.  
-   Example pattern (replace with your real joint names):
-```xml
-   <gazebo>
-     <plugin filename="gz-sim-joint-state-publisher-system"
-             name="gz::sim::systems::JointStatePublisher">
-       <topic>joint_states</topic>
-       <joint_name>arm_joint_1</joint_name>
-       <joint_name>arm_joint_2</joint_name>
-       <joint_name>arm_joint_3</joint_name>
-       <joint_name>arm_joint_4</joint_name>
-       <joint_name>arm_joint_5</joint_name>
-       <joint_name>arm_joint_6</joint_name>
-     </plugin>
-   </gazebo>
-```
-4. Rebuild your workspace and launch your Gazebo integration launch file.
+| Criterion | Points |
+|-----------|--------|
+| Part 1 — arm visible, joints in `/joint_states` and TF | 35 |
+| Part 2 — robot spawns with a single launch command | 25 |
+| Part 2 — DiffDrive (A) or joint publishing (B) working | 25 |
+| Report and screenshots | 15 |
+| ⭐ JointPositionController controlled from ROS 2 | +10 |
 
-5. Check in Gazebo:
-   - the Pioneer appears  
-   - the arm is attached and visible  
-   - the arm does not explode or behave unexpectedly (falling due to gravity is normal)
+---
 
-6. Check in ROS 2:
-   - joint_states includes the arm joints  
-   - TF tree includes all arm links  
-
-## 1.3 Deliverables
-
-- Updated simulation xacro including the arm and the JointStatePublisher plugin.  
-- Screenshot of the robot + arm in Gazebo.  
-- Output of:
-  ros2 topic echo /joint_states
-  showing the arm joints.
-
-------------------------------------------------------------
-
-# 2. Activity 5 — Junior 2 Project in Gazebo
-
-This extends the original Activity 5 — Junior 2 Project: Design Your Own Robot.
-
-Original options:
-
-Option A — Mobile Robot  
-Your robot must include:
-- at least 2 wheels (continuous joints)
-- at least 1 caster
-- at least 1 sensor (2D LiDAR, 3D LiDAR, or RealSense)
-- at least one mesh replacing a primitive
-- at least one macro you created
-- at least three xacro properties
-- clean TF tree
-
-Option B — Robotic Arm  
-Your robot must include:
-- 4–5 DOF minimum
-- revolute joints only
-- at least one mesh (e.g., gripper)
-- at least one macro
-- at least three properties
-- correct joint origins
-
-Now we add the Gazebo requirement.
-
-## 2.1 New Goal
-
-Your final project robot must:
-
-- be visible in Gazebo Sim  
-- be integrated with ROS 2  
-- publish joint_states  
-- and, depending on the type of robot:
-
-  Mobile robot → must have a working DiffDrive plugin  
-  Robotic arm → must have a working JointStatePublisher plugin  
-
-It is normal if the robot falls or behaves physically unstable at first.  
-The focus of this activity is the integration, not perfect dynamics.
-
-------------------------------------------------------------
-
-# 2.2 Option A — Mobile Robot in Gazebo (DiffDrive)
-
-If you chose a mobile robot:
-
-1. Create a simulation xacro for your robot (similar to p3dx_gz.urdf.xacro).
-
-2. Add a DiffDrive plugin:
-```xml
-   <gazebo>
-     <plugin filename="gz-sim-diff-drive-system"
-             name="gz::sim::systems::DiffDrive">
-       <left_joint>LEFT_WHEEL_JOINT</left_joint>
-       <right_joint>RIGHT_WHEEL_JOINT</right_joint>
-       <wheel_separation>VALUE</wheel_separation>
-       <wheel_radius>VALUE</wheel_radius>
-       <topic>cmd_vel</topic>
-       <odom_topic>odom</odom_topic>
-       <frame_id>odom</frame_id>
-       <child_frame_id>base_link</child_frame_id>
-       <odom_publish_frequency>30</odom_publish_frequency>
-       <tf_topic>/tf</tf_topic>
-     </plugin>
-   </gazebo>
-```
-3. Add a JointStatePublisher plugin listing all non‑fixed joints (wheels, casters, etc.).
-
-4. Integrate your robot into a Gazebo world using a launch file similar to p3dx_gz.launch.py:
-   - load the world  
-   - load the robot_description  
-   - spawn the robot  
-   - start ros_gz_bridge  
-
-5. Test:
-   - ros2 topic echo /joint_states  
-   - ros2 topic echo /odom  
-   - ros2 topic pub /cmd_vel ...
-   and verify that the robot moves in Gazebo.
-
-------------------------------------------------------------
-
-# 2.3 Option B — Robotic Arm in Gazebo (JointStatePublisher)
-
-If you chose a robotic arm:
-
-1. Create a simulation xacro for your arm robot (or reuse the same URDF if it already works).
-
-2. Add a JointStatePublisher plugin:
-
-```xml
-   <gazebo>
-     <plugin filename="gz-sim-joint-state-publisher-system"
-             name="gz::sim::systems::JointStatePublisher">
-       <topic>joint_states</topic>
-       <joint_name>arm_joint_1</joint_name>
-       <joint_name>arm_joint_2</joint_name>
-       <joint_name>arm_joint_3</joint_name>
-       <joint_name>arm_joint_4</joint_name>
-       <joint_name>arm_joint_5</joint_name>
-       <joint_name>arm_joint_6</joint_name>
-     </plugin>
-   </gazebo>
-```
-3. Integrate your arm into a Gazebo world using a launch file:
-   - load the world  
-   - load the robot_description  
-   - spawn the robot  
-   - start ros_gz_bridge  
-
-4. Test:
-   - ros2 topic echo /joint_states  
-   - check TF tree  
-   - verify that the arm appears correctly in Gazebo  
-
-It is normal if the arm falls or moves due to gravity if you did not fix it to the world or a base.
-
-------------------------------------------------------------
-
-# 2.4 Deliverables
-
-For both options (mobile robot or arm):
-
-- Simulation xacro file(s) with Gazebo plugins  
-- bridge_config.yaml (if needed)  
-- Launch file that:
-  - starts Gazebo  
-  - spawns your robot  
-  - starts the bridge  
-  - starts robot_state_publisher  
-
-- Screenshots:
-  - robot in Gazebo  
-  - rqt_graph or TF tree  
-  - joint_states output  
-
-- A short written explanation (1–2 paragraphs) describing:
-  - what type of robot you designed  
-  - how you integrated it with Gazebo  
-  - what works and what you would improve next  
-
-------------------------------------------------------------
-## Navigation
-
-- [Back to Home](Home)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [ros_gz_bridge + P3DX](ros_gz_bridge) | [4 · ROS 2 ↔ Gazebo](ros_gz_bridge) | **Next module:** [Adding a LiDAR](include_lidar_robot) |
