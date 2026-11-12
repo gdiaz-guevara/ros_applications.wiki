@@ -1,73 +1,87 @@
-# NAV2 Course — Overview and Module Context
+🏠 [Home](Home) › **6 · Nav2**
 
-This repository contains the course material for **NAV2 — Robotics Platforms Level 2**.
-It complements the slide deck and provides context, learning objectives, and practical guidance for each module.
+# Nav2 — Overview
 
-## Purpose
-Provide students with a complete, hands‑on introduction to autonomous navigation using ROS 2 (Jazzy) and NAV2. The course covers:
-- Navigation fundamentals and occupancy grids
-- Path planning algorithms (Dijkstra, A*, D*, RRT)
-- NAV2 architecture and components
-- Behavior Trees (BTs) for mission orchestration
-- Localization (AMCL) and SLAM integration
-- Parameter tuning and launch patterns
-- Simulation with Gazebo and TurtleBot3 examples
+**Nav2** is the ROS 2 navigation stack: given a map, a robot pose and a goal, it **plans** a path, **follows** it while avoiding obstacles, and **recovers** when it gets stuck. In this module you will make the P3DX navigate autonomously on the map you built with SLAM.
 
-## Structure
-The course is organized into modules. Each module contains:
-- Learning objectives
-- Core content
-- Practical notes
-- Video slots (placeholders)
-- Lab exercises
+> 💡 This module uses **Nav2** with the **P3DX**. Later, in [module 8](easynav_overview), the Jackal uses **EasyNav**, an alternative framework with the same concepts (map, AMCL, A*, controller, recoveries) configured in a single YAML.
 
-Modules (high level):
-1. What is Robotic Navigation?
-2. NAV2 Concept & Architecture
-3. Map Representation (occupancy grids)
-4. Path Planning (Dijkstra, A*, D*, RRT)
-5. Historical Algorithms & ROS1 (Bug family)
-6. NAV2 Components & Algorithms
-7. Behavior Trees (theory and practice)
-8. Why BTs for Navigation
-9. Localization (AMCL)
-10. NAV2 Parameterization (nav2_params.yaml)
-11. Launch Patterns (RewrittenYaml, namespaces)
-12. Simulation & TurtleBot3
-13. Labs & Assignments
-14. Community & Continued Learning
-
-## How to use this repo
-- Slides: use the provided PDF/slide deck for lecture material.
-- Examples: copy the YAML and launch templates into `ras_navigation/params` or `ras_navigation/config` and `ras_navigation/launch`.
-- Labs: follow the lab exercises in Module 11. Submit URDF updates, navigation package, RViz config, and a short demo video.
-
-## Deliverables (student teams)
-- Updated URDF(s) with sensors (LIDAR, RGB‑D if required)
-- `<robot>_navigation` package with:
-  - `launch/slam.launch.py`
-  - `launch/<chosen_slam>.launch.py`
-  - `config/slam.config` and `config/nav2.yaml`
-- RViz2 configuration showing scans, point clouds, map, and TF tree
-- Short demo video (2–4 minutes)
-
-## Instructor notes
-- Each module is designed for a 90–120 minute session (lecture + lab).
-- Replace video placeholders with recorded demos or curated public videos.
-- Provide a starter workspace with `ras_navigation` package, URDFs, and example maps.
-
-## References
-- NAV2 documentation: https://navigation.ros.org
-- PythonRobotics: https://github.com/AtsushiSakai/PythonRobotics
-- Cartographer (TurtleBot3 Jazzy example): https://github.com/ROBOTIS-GIT/turtlebot3/tree/jazzy/turtlebot3_cartographer
-- ORB‑SLAM3 (ROS2 port): https://github.com/Mechazo11/ros2_orb_slam3
-- RTAB‑Map ROS: https://github.com/introlab/rtabmap_ros
+Background topics: navigation theory, occupancy grids, path planning (Dijkstra, A*, D*, RRT), Behavior Trees and the Nav2 architecture.
 
 ---
 
-This overview is intended to be a companion to the course slides and labs. Students should copy the example configs and launches into their `ras_navigation` package and adapt robot-specific frames, topics, and limits as needed.
+## 1. Navigation in one picture
 
-# Navigation
+```mermaid
+flowchart LR
+    MAP["map_server<br/>(your saved map)"] --> GC["global costmap"]
+    AMCL["AMCL<br/>(localization)"] -- "TF map→odom" --> GC
+    SCAN["/scan"] --> AMCL & GC & LC["local costmap"]
+    GOAL["Goal<br/>(RViz / code)"] --> BT["bt_navigator<br/>(Behavior Tree)"]
+    BT --> PL["planner_server<br/>global path"]
+    GC --> PL
+    PL --> CT["controller_server<br/>local control"]
+    LC --> CT
+    CT -- "cmd_vel_nav" --> VS["velocity_smoother"] --> CM["collision_monitor"] -- "/cmd_vel" --> ROBOT["Robot (Gazebo)"]
+    BT -. "stuck?" .-> BH["behavior_server<br/>spin / backup / wait"]
+```
 
-- [Back to Home](Home)
-- [Next: Localization ACML](nav_amcl)
+| Question | Answered by |
+|----------|-------------|
+| *Where am I?* | **AMCL** (with a known map) — or SLAM / an EKF |
+| *What does the world look like?* | **Costmaps** (static map + live obstacles from the LiDAR, inflated by the robot size) |
+| *How do I get there?* | **Planner server** (global path, e.g. A*) |
+| *How do I move right now?* | **Controller server** (velocity commands, e.g. DWB, MPPI) |
+| *What do I do next / if something fails?* | **BT navigator** (Behavior Tree) + **behavior server** (recoveries) |
+
+---
+
+## 2. Course pages of this module
+
+| Page | Content |
+|------|---------|
+| [Localization (AMCL)](nav_amcl) | How a particle filter localizes the robot on a map; key parameters |
+| [Nav2 Servers & Launch](nav2_plugins) | Every Nav2 server, the complete `nav2.yaml`, the launch file, and **running autonomous navigation on the P3DX** |
+| [📝 Activity](nav_activity) | TurtleBot3 exploration, dynamic object following, Nav2 on your robot |
+
+**Prerequisites:** a saved map from [SLAM Implementation](slam_implementation) and the P3DX with LiDAR + OdometryPublisher ([Better Odometry](odom_plugin)).
+
+---
+
+## 3. The files you will create in `ras_navigation`
+
+```text
+ras_navigation/
+├── config/
+│   ├── slam.yaml          ← (SLAM module)
+│   └── nav2.yaml          ← AMCL + all Nav2 servers
+├── launch/
+│   ├── slam.launch.py     ← (SLAM module)
+│   └── nav2_robot.launch.py
+├── maps/my_map.yaml/.pgm  ← your map
+└── rviz/nav2.rviz
+```
+
+---
+
+## 4. Key concepts
+
+- **Occupancy grid** — the map as a grid of cells: free (0), occupied (100), unknown (−1).
+- **Costmap** — an occupancy grid where cells near obstacles get high cost (**inflation**), so plans keep a safe distance.
+- **Global vs local planning** — the planner computes a full path on the global costmap (slow, ~1 Hz); the controller follows it on a small rolling local costmap (fast, 10–20 Hz) reacting to new obstacles.
+- **Behavior Trees** — XML trees that orchestrate *plan → follow → recover* logic; easier to extend than a state machine.
+- **Lifecycle nodes** — Nav2 servers start *unconfigured* and are activated in order by a **lifecycle manager**. Until it prints `Managed nodes are active`, Nav2 is not ready.
+
+---
+
+## References
+
+- Nav2 documentation: https://docs.nav2.org
+- Nav2 tuning guide: https://docs.nav2.org/jazzy/configuration_and_development/tuning_guide/
+- PythonRobotics (planning algorithms in Python): https://github.com/AtsushiSakai/PythonRobotics
+
+---
+
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [📝 SLAM Activity](slam_activity) | [6 · Nav2](nav_overview) | [Localization (AMCL)](nav_amcl) |

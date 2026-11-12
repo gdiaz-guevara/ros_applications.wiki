@@ -1,25 +1,33 @@
-# AMCL — Adaptive Monte Carlo Localization (README)
+🏠 [Home](Home) › [6 · Nav2](nav_overview) › **Localization (AMCL)**
 
-This document explains AMCL (Adaptive Monte Carlo Localization), why it is used, and the key parameters to include when configuring NAV2.
+# AMCL — Adaptive Monte Carlo Localization
 
-## Quick: how to save a map (command)
-To save the current map produced by a running map server in ROS 2 (Nav2), you can use the `map_saver_cli` tool. For example:
+This page explains AMCL, the localization algorithm Nav2 uses when a map already exists, and the parameters you will configure for the P3DX.
 
-```bash
-ros2 run nav2_map_server map_saver_cli -f my_map
-```
-
-This will write `my_map.pgm` and `my_map.yaml` to the current working directory (or the directory you run the command from).
+> 💡 You need a saved map. If you don't have one yet, build it in [SLAM Implementation § 16](slam_implementation) and save it with `ros2 run nav2_map_server map_saver_cli -f my_map --ros-args -p use_sim_time:=true`.
 
 ## What is AMCL?
 AMCL is a particle filter based localization algorithm. It estimates the robot's pose (x, y, yaw) in a known 2D occupancy grid map by maintaining a set of weighted particles. Particles are propagated by odometry and reweighted using sensor measurements (typically a 2D LIDAR).
 
 ## High-level workflow
-1. Initialization: particles are spread across the map or near a provided initial pose.
-2. Prediction: odometry updates move particles with motion noise.
-3. Correction: sensor measurements score each particle by comparing expected scan to actual scan.
-4. Resampling: low-weight particles are replaced by copies of high-weight particles.
-5. Estimation: the robot pose is estimated (e.g., weighted mean) from the surviving particles.
+1. **Initialization**: particles are spread near the initial pose you give in RViz (*2D Pose Estimate*).
+2. **Prediction**: when the robot moves, odometry moves every particle, plus random motion noise.
+3. **Correction**: each particle "imagines" the scan it would see from its pose on the map; particles whose imagined scan matches the real `/scan` get a high weight.
+4. **Resampling**: low‑weight particles are replaced by copies of high‑weight ones.
+5. **Estimation**: the pose is the weighted mean of the particles → AMCL publishes the TF `map → odom`.
+
+```mermaid
+flowchart LR
+    I["Initial pose<br/>(2D Pose Estimate)"] --> P["Predict<br/>(odometry + noise)"]
+    P --> C["Correct<br/>(compare /scan with map)"]
+    C --> R["Resample<br/>(keep good particles)"]
+    R --> E["Estimate pose →<br/>TF map → odom"]
+    E --> P
+```
+
+At start‑up the particle cloud (`/particle_cloud`) is wide; as the robot moves and sees walls it **converges** into a tight cluster around the true pose.
+
+> ⚠️ AMCL does **nothing** until it receives an initial pose: until then there is no `map → odom` transform and Nav2 reports errors like *"Timed out waiting for transform from base_link to map"*. Always click **2D Pose Estimate** in RViz first (or set `set_initial_pose: true` with `initial_pose` in the YAML).
 
 ## When to use AMCL
 - You have a pre-built 2D occupancy map (PGM + YAML).
@@ -61,7 +69,7 @@ amcl:
     alpha3: 0.2
     alpha4: 0.2
     alpha5: 0.2
-    base_frame_id: "base_footprint"
+    base_frame_id: "base_link"
     beam_skip_distance: 0.5
     beam_skip_error_threshold: 0.9
     beam_skip_threshold: 0.3
@@ -69,7 +77,7 @@ amcl:
     global_frame_id: "map"
     lambda_short: 0.1
     laser_likelihood_max_dist: 2.0
-    laser_max_range: 100.0
+    laser_max_range: 12.0
     laser_min_range: -1.0
     laser_model_type: "likelihood_field"
     max_beams: 60
@@ -94,7 +102,9 @@ amcl:
     z_short: 0.05
     scan_topic: scan
 ```
-(Place the YAML block exactly as shown into `ras_navigation/config/nav2.yaml` under the top-level `amcl` key, or merge into an existing file.)
+(This block is already included in the complete `nav2.yaml` of the [next page](nav2_plugins).)
+
+> ⚠️ `base_frame_id` must be a frame that **exists** in your robot. The P3DX uses `base_link` (many tutorials copied from TurtleBot use `base_footprint`, which the P3DX does not have). `laser_max_range` should match the LiDAR (12 m for the RPLIDAR).
 
 ## Common failure modes & fixes
 - AMCL never converges: check TF tree, correct `base_frame_id` and `odom_frame_id`, set an initial pose in RViz.
@@ -102,8 +112,8 @@ amcl:
 - High CPU: lower `max_particles` and `max_beams`.
 - Beamskip issues: enable `do_beamskip` for very dynamic environments.
 
-# Navigation
+---
 
-- [Back to Home](Home)
-- [Before Nav Overview](nav_overview)
-- [Next: Nav plugins](nav2_plugins)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Nav2 Overview](nav_overview) | [6 · Nav2](nav_overview) | [Nav2 Servers & Launch](nav2_plugins) |

@@ -1,6 +1,8 @@
-# NAV2 Plugins & Servers — What to include in `nav2.yaml`
+🏠 [Home](Home) › [6 · Nav2](nav_overview) › **Nav2 Servers & Launch**
 
-This README describes the NAV2 server blocks and plugins students should know about and add to `ras_navigation/config/nav2.yaml`. It explains what each server does, which parameters are important to tune, and then provides a ready-to-copy YAML block.
+# Nav2 Servers, Configuration and Launch
+
+This page explains each Nav2 server, gives you a **complete, tested `nav2.yaml` for the P3DX**, the launch file, and the step‑by‑step procedure to make the robot **navigate autonomously** on your map.
 
 ## High-level: NAV2 is modular
 NAV2 is organized as independent servers (nodes) that work together:
@@ -41,12 +43,25 @@ Below are the common servers students will modify most often.
   - Role: Utility nodes to implement behaviors, waypoint stops, collision prediction, and smoothing velocities before sending to motors.
   - Key params: plugin lists, timeouts, tolerances.
 
-## YAML block to paste into `ras_navigation/config/nav2.yaml`
+## Values tuned for the P3DX
 
-Below is a full recommended block (Jazzy) that students can paste into `ras_navigation/config/nav2.yaml`. It includes `amcl` (localization) and the major NAV2 servers and parameters used in the course. Replace frame names, topics, and numeric values to match your robot.
+The YAML below is a standard Jazzy configuration with these robot‑specific values:
+
+| Parameter | Value | Why |
+|-----------|-------|-----|
+| `robot_base_frame` / `base_frame_id` | `base_link` | The P3DX has no `base_footprint` |
+| `robot_radius` (both costmaps) | **0.26 m** | Half of the P3DX diagonal (chassis 0.43 m long, wheels at ±0.178 m) |
+| `inflation_radius` | **0.45 m** | Must be **larger** than `robot_radius`; otherwise Nav2 prints *"The configured inflation radius (0.200) is smaller than the computed inscribed radius"* and plans brush the obstacles |
+| `max_vel_x` (DWB) / `max_velocity` (smoother) | 0.26 m/s | Keep both equal; the velocity smoother clips anything above its limit |
+| `laser_max_range` (AMCL) | 12 m | RPLIDAR range |
+| `scan` topic | `/scan` | From the bridge |
+
+## Complete `ras_navigation/config/nav2.yaml`
+
+<details>
+<summary><b>📄 nav2.yaml (click to expand — ~370 lines)</b></summary>
 
 ```yaml
-
 amcl:
   ros__parameters:
     use_sim_time: True
@@ -63,7 +78,7 @@ amcl:
     global_frame_id: "map"
     lambda_short: 0.1
     laser_likelihood_max_dist: 2.0
-    laser_max_range: 100.0
+    laser_max_range: 12.0
     laser_min_range: -1.0
     laser_model_type: "likelihood_field"
     max_beams: 60
@@ -184,12 +199,12 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      robot_radius: 0.12
+      robot_radius: 0.26
       plugins: ["voxel_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 2.0
-        inflation_radius: 0.2
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.45
       voxel_layer:
         plugin: "nav2_costmap_2d::VoxelLayer"
         enabled: True
@@ -223,7 +238,7 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_link
       use_sim_time: True
-      robot_radius: 0.22
+      robot_radius: 0.26
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
@@ -246,8 +261,8 @@ global_costmap:
         map_subscribe_transient_local: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 2.0
-        inflation_radius: 0.2
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.45
       always_send_full_costmap: True
 
 map_saver:
@@ -330,8 +345,8 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [0.15, 0.0, 1.0]
-    min_velocity: [-0.15, 0.0, -1.0]
+    max_velocity: [0.26, 0.0, 1.0]
+    min_velocity: [-0.26, 0.0, -1.0]
     max_accel: [2.5, 0.0, 3.2]
     max_decel: [-2.5, 0.0, -3.2]
     odom_topic: "/odom"
@@ -368,11 +383,17 @@ collision_monitor:
       min_height: 0.15
       max_height: 2.0
       enabled: True
-
 ```
 
-## Launch File
-Launch NAV2 with the Jazzy-only launch file `ras_navigation/launch/nav2_robot.launch.py`
+</details>
+
+> 💡 Every block's top‑level key is a **node name** (`amcl`, `controller_server`…). Costmaps are nested (`local_costmap: local_costmap: ros__parameters`) because the costmap node lives inside a namespace with the same name.
+
+---
+
+## Launch file — `ras_navigation/launch/nav2_robot.launch.py`
+
+It reuses Nav2's own `localization_launch.py` (map_server + AMCL) and starts every navigation server individually, so you can see and modify each one:
 
 ```python
 import os
@@ -444,7 +465,7 @@ def generate_launch_description():
     log_level = LaunchConfiguration('log_level')
     use_composition = LaunchConfiguration('use_composition')
 
-    # Only the nodes Andino needs – no docking_server or route_server.
+    # Nav2 servers managed by the lifecycle manager (no docking/route servers)
     lifecycle_nodes = [
         'controller_server',
         'smoother_server',
@@ -603,7 +624,6 @@ def generate_launch_description():
 
 
     # Create the launch description and populate
-    ld = LaunchDescription()
     ld = LaunchDescription(ARGUMENTS)
 
     # Set environment variables
@@ -614,18 +634,244 @@ def generate_launch_description():
     return ld
 ```
 
+| Argument | Meaning |
+|----------|---------|
+| `map` | **Required.** Full path to your map `.yaml` |
+| `params_file` | Defaults to `config/nav2.yaml` |
+| `use_sim_time` | `true` in simulation |
+| `slam` | `True` = run Nav2 with SLAM instead of AMCL (map while navigating) |
 
-## Try yourself
-Go to the root of your workspace build and launch your file
+Note the remappings: the controller publishes `cmd_vel_nav` → `velocity_smoother` publishes `cmd_vel_smoothed` → `collision_monitor` publishes the final `/cmd_vel` that goes to the robot.
 
-```bash
-colcon build
-source install/setup.bash
-ros2 launch ras_navigation nav2_robot.launch.py map:=/path/to/my_map.yaml use_sim_time:=true
+## RViz configuration — `ras_navigation/rviz/nav2.rviz`
+
+Same as `slam.rviz` plus global/local costmaps, the global plan and the AMCL particles:
+
+<details>
+<summary><b>📄 nav2.rviz (click to expand)</b></summary>
+
+```yaml
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Tool Properties
+    Name: Tool Properties
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Enabled: true
+      Name: Grid
+      Reference Frame: <Fixed Frame>
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Map
+      Alpha: 0.8
+      Color Scheme: map
+      Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Value: /map
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Global Costmap
+      Alpha: 0.4
+      Color Scheme: costmap
+      Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Value: /global_costmap/costmap
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Local Costmap
+      Alpha: 0.6
+      Color Scheme: costmap
+      Topic:
+        Depth: 1
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /local_costmap/costmap
+    - Class: rviz_default_plugins/Path
+      Enabled: true
+      Name: Global Plan
+      Color: 0; 120; 255
+      Line Style: Billboards
+      Line Width: 0.04
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /plan
+    - Class: nav2_rviz_plugins/ParticleCloud
+      Enabled: true
+      Name: AMCL Particles
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Best Effort
+        Value: /particle_cloud
+    - Class: rviz_default_plugins/RobotModel
+      Enabled: true
+      Name: RobotModel
+      Description Source: Topic
+      Description Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Value: /robot_description
+    - Class: rviz_default_plugins/LaserScan
+      Enabled: true
+      Name: LaserScan
+      Color Transformer: FlatColor
+      Color: 255; 0; 0
+      Size (m): 0.05
+      Style: Flat Squares
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Best Effort
+        Value: /scan
+    - Class: rviz_default_plugins/TF
+      Enabled: true
+      Name: TF
+      Marker Scale: 0.4
+      Show Names: false
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: map
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic:
+        Value: /initialpose
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 80
+      X: 0
+      Y: 0
+    Saved: ~
+Window Geometry:
+  Height: 800
+  Width: 1200
 ```
 
-# Navigation
+</details>
 
-- [Back to Home](Home)
-- [Before Localization ACML](nav_amcl)
-- [Next: Activity](nav_activity)
+---
+
+## 🚀 Run autonomous navigation (step by step)
+
+Build first so the map, YAML and RViz files are installed:
+
+```bash
+cd ~/ras_ws && colcon build --symlink-install && source install/setup.bash
+```
+
+**Terminal 1 — simulation** (same pose you used for mapping, so the map matches):
+
+```bash
+ros2 launch p3dx_gazebo p3dx_gz.launch.py world_name:=turtlebot3_world.sdf initial_pose_x:=-2.0 initial_pose_y:=-0.5
+```
+
+**Terminal 2 — Nav2** (⚠️ SLAM must **not** be running: both SLAM and AMCL publish `map → odom`):
+
+```bash
+ros2 launch ras_navigation nav2_robot.launch.py \
+  map:=$HOME/ras_ws/install/ras_navigation/share/ras_navigation/maps/my_map.yaml
+```
+
+Wait for: `[lifecycle_manager_localization]: Managed nodes are active`.
+
+**Terminal 3 — RViz**:
+
+```bash
+rviz2 -d ~/ras_ws/install/ras_navigation/share/ras_navigation/rviz/nav2.rviz --ros-args -p use_sim_time:=true
+```
+
+**In RViz:**
+
+1. Click **2D Pose Estimate** and drag an arrow where the robot is (and the direction it faces). The easiest way: put it where the **red scan points overlap the black walls** of the map.
+
+   > 💡 Where is the robot in map coordinates? SLAM creates the `map` frame on top of `odom` at the moment it starts. With **DiffDrive** odometry `odom` starts at the spawn point → the robot is at **(0, 0)** of the map. With **OdometryPublisher** `odom` is Gazebo's world frame → the robot is at its **spawn coordinates** (here **(−2.0, −0.5)**). Check while mapping with `ros2 run tf2_ros tf2_echo map base_link`.
+2. The particles converge and the scan (red) aligns with the black walls. Then `[lifecycle_manager_navigation]: Managed nodes are active` appears in terminal 2.
+3. Click **2D Goal Pose** and drag an arrow somewhere free on the map.
+
+✅ **Checkpoint** — a blue global path appears and the robot drives around the pillars to the goal:
+
+![Nav2 navigating the P3DX: costmaps and global plan](images/nav2/nav2_costmaps_plan.png)
+
+*Light blue/purple: inflated costmap around walls and pillars. Blue line: global plan. In our test the P3DX reached goals 3–4 m away through the pillars with `TaskResult.SUCCEEDED`.*
+
+---
+
+## Sending goals from Python
+
+RViz is great for testing, but real applications send goals from code. Save as `send_goal.py` and run it with `python3 send_goal.py 1.5 0.5` while Nav2 is active:
+
+```python
+import sys
+
+import rclpy
+from geometry_msgs.msg import PoseStamped
+from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
+
+
+def main():
+    rclpy.init()
+    nav = BasicNavigator()
+    nav.waitUntilNav2Active()            # waits for AMCL + navigation servers
+
+    goal = PoseStamped()
+    goal.header.frame_id = 'map'
+    goal.header.stamp = nav.get_clock().now().to_msg()
+    goal.pose.position.x = float(sys.argv[1])
+    goal.pose.position.y = float(sys.argv[2])
+    goal.pose.orientation.w = 1.0       # facing +x
+
+    nav.goToPose(goal)
+    while not nav.isTaskComplete():
+        fb = nav.getFeedback()
+        if fb:
+            print(f'Distance remaining: {fb.distance_remaining:.2f} m', end='\r')
+
+    print('\nResult:', nav.getResult())   # TaskResult.SUCCEEDED
+    rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
+```
+
+> 💡 `nav.setInitialPose(pose)` sets the AMCL initial pose from code, and `nav.followWaypoints([p1, p2, p3])` visits several poses in order.
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| `Timed out waiting for transform from base_link to map` | Set the initial pose (2D Pose Estimate) |
+| Robot does not move, planner OK | Check `/cmd_vel` with `ros2 topic echo /cmd_vel`; is `collision_monitor` active? |
+| Robot oscillates / spins near the goal | Reduce `max_vel_theta`, increase `xy_goal_tolerance` |
+| *"Failed to create plan"* | Goal inside an obstacle or inflated area; or wrong initial pose |
+| Map and scan don't overlap | Wrong initial pose, or the map was built with the robot at another start position |
+| Two `map → odom` publishers (jumping robot) | SLAM still running together with AMCL |
+
+---
+
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Localization (AMCL)](nav_amcl) | [6 · Nav2](nav_overview) | [📝 Nav2 Activity](nav_activity) |
