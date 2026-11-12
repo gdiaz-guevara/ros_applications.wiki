@@ -1,156 +1,78 @@
-# TF2 Listener
+🏠 [Home](Home) › [1 · TF2](Introduction-to-TF2) › **TF2 Listener**
 
-A TF2 listener allows a node to query the transformation between two frames at any point in time.  
-While broadcasters publish transforms, listeners **consume** them and use the information to compute motion, control, or coordinate conversions.
+# TF2 Listener — a turtle that chases another turtle
 
-In this tutorial, the listener reads the transform between `turtle2` and a target turtle (usually `turtle1`) and computes the velocity commands needed for Turtle2 to chase Turtle1.
+Broadcasters **publish** transforms; listeners **consume** them. In this page you will write a node that asks TF2 *"where is `turtle1` as seen from `turtle2`?"* and uses the answer to drive `turtle2` toward `turtle1`.
+
+```mermaid
+flowchart LR
+    S["turtlesim"] -- "/turtle1/pose" --> B1["broadcaster1"]
+    S -- "/turtle2/pose" --> B2["broadcaster2"]
+    B1 -- "/tf: world→turtle1" --> L["turtle_tf2_listener"]
+    B2 -- "/tf: world→turtle2" --> L
+    L -- "/turtle2/cmd_vel" --> S
+    L -. "service /spawn" .-> S
+```
 
 ---
 
-# 1. Definition
+## 1. Buffer and TransformListener
 
-A **TF2 listener** is a node that:
+```python
+tf_buffer = Buffer()                   # stores ~10 s of transform history
+TransformListener(tf_buffer, node)     # subscribes to /tf and /tf_static and fills the buffer
+```
 
-- Subscribes to the TF2 transform tree  
-- Requests transforms between frames  
-- Uses those transforms to compute actions or convert coordinates  
+Then, anywhere in your code:
 
-In ROS 2, listeners use:
+```python
+t = tf_buffer.lookup_transform(target_frame, source_frame, rclpy.time.Time())
+```
 
-- `tf2_ros.Buffer` → stores transform history  
-- `tf2_ros.TransformListener` → fills the buffer with incoming transforms  
+returns the pose of **`source_frame` expressed in `target_frame`**. `rclpy.time.Time()` (time = 0) means *"the latest available transform"*.
 
-The listener does **not** publish transforms; it only reads them.
+> ⚠️ `lookup_transform` raises a `TransformException` if a frame does not exist (yet). Always wrap it in `try / except` — at start‑up the transforms take a moment to arrive.
 
 ---
 
-# 2. Why Is a Listener Important?
+## 2. The math behind the chase
 
-Listeners are essential because most robotics tasks require knowing:
+We call:
 
-- Where am I relative to something else?  
-- Where is the target?  
-- How far is it?  
-- In what direction should I move?  
-
-Listeners enable:
-
-- Navigation  
-- Target following  
-- Manipulation  
-- Sensor fusion  
-- Coordinate conversions  
-- Motion planning  
-
-In this tutorial, the listener computes the velocity commands for Turtle2 to follow Turtle1.
-
----
-
-# 3. Math Behind the Listener
-
-The listener receives a transform:
-
-```
-turtle2 → target_frame
+```python
+t = tf_buffer.lookup_transform('turtle2', 'turtle1', rclpy.time.Time())
 ```
 
-This transform contains:
+The translation `(x, y)` in `t` is **the position of turtle1 seen from turtle2's own frame** (x = forward of turtle2, y = to its left). This is what makes the control so simple:
 
+```text
+            y (left of turtle2)
+            ▲
+            │        ● turtle1  (x, y)
+            │      ╱
+            │    ╱  angle = atan2(y, x)
+            │  ╱
+ turtle2 ►──┼──────────▶ x (forward of turtle2)
 ```
-dx = x_target - x_turtle2
-dy = y_target - y_turtle2
-```
-
-These two values allow us to compute:
-
----
-
-## 3.1 Angle to the Target
-
-We want Turtle2 to rotate toward the target.
-
-The angle between Turtle2’s forward direction and the target is:
-
-```
-angle = atan2(dy, dx)
-```
-
-Why `atan2`?
-
-- Handles all quadrants  
-- Avoids division by zero  
-- Gives the exact direction to turn  
-
-Angular velocity:
-
-```
-angular_z = k_rot * atan2(dy, dx)
-```
-
-Meaning:
-
-- If the target is left → turn left  
-- If the target is right → turn right  
-- If the target is ahead → angle ≈ 0  
-
----
-
-## 3.2 Distance to the Target
-
-We want Turtle2 to move forward toward the target.
-
-Distance:
-
-```
-distance = sqrt(dx² + dy²)
-```
-
-Linear velocity:
-
-```
-linear_x = k_lin * distance
-```
-
-Meaning:
-
-- Far → move fast  
-- Close → slow down  
-- On top → stop  
-
-This is classic **proportional control**.
-
----
-
-## 3.3 Summary of the Math
 
 | Purpose | Formula | Meaning |
-|--------|---------|---------|
-| Angle to target | `atan2(dy, dx)` | Direction to rotate |
-| Distance to target | `sqrt(dx² + dy²)` | How far to move |
-| Angular velocity | `k_rot * atan2(dy, dx)` | Turn toward target |
-| Linear velocity | `k_lin * sqrt(dx² + dy²)` | Move toward target |
+|---------|---------|---------|
+| Angle to the target | `atan2(y, x)` | `> 0` → target on the left, `< 0` → on the right, `≈ 0` → straight ahead |
+| Distance to the target | `sqrt(x² + y²)` | How far it is |
+| Angular velocity | `1.0 · atan2(y, x)` | Turn toward the target |
+| Linear velocity | `0.5 · sqrt(x² + y²)` | Go fast when far, slow down when close |
 
-This produces smooth, natural chasing behavior.
+This is a **proportional (P) controller**: the command is proportional to the error. `1.0` and `0.5` are the gains — try changing them!
 
----
-
-# 4. Creating the Listener File
-
-Since the package was already created in previous modules, here we only add a new Python file.
-
-Create:
-
-```
-learning_tf2_py/learning_tf2_py/turtle_tf2_listener.py
-```
-
-(ROS 2 does **not** require making Python files executable.)
+> 💡 `atan2(y, x)` is used instead of `atan(y/x)` because it handles all four quadrants and never divides by zero.
 
 ---
 
-# 5. Include the Listener Code
+## 3. The listener code
 
-```py
+Create `learning_tf2_py/learning_tf2_py/turtle_tf2_listener.py`:
+
+```python
 import math
 
 import rclpy
@@ -165,7 +87,7 @@ from turtlesim.srv import Spawn
 
 
 # -----------------------------
-# VARIABLES GLOBALES
+# GLOBAL VARIABLES
 # -----------------------------
 node = None
 tf_buffer = None
@@ -180,17 +102,17 @@ target_frame = None
 
 
 # -----------------------------
-# TIMER CALLBACK
+# TIMER CALLBACK (runs every second)
 # -----------------------------
 def on_timer():
     global turtle_spawning_service_ready
     global turtle_spawned
     global spawn_future
 
-    from_frame = target_frame
-    to_frame = 'turtle2'
+    from_frame = target_frame      # the frame we chase (turtle1)
+    to_frame = 'turtle2'           # the frame we control
 
-    # 1. Esperar a que el servicio esté listo
+    # 1. Wait for the /spawn service and ask for turtle2 at (4, 2)
     if not turtle_spawning_service_ready:
         if spawner.service_is_ready():
             request = Spawn.Request()
@@ -206,7 +128,7 @@ def on_timer():
             node.get_logger().info('Spawn service not ready')
         return
 
-    # 2. Esperar a que turtle2 exista
+    # 2. Wait until turtle2 exists
     if not turtle_spawned:
         if spawn_future.done():
             result = spawn_future.result()
@@ -216,7 +138,7 @@ def on_timer():
             node.get_logger().info('Spawn in progress...')
         return
 
-    # 3. Ya existe turtle2 → calcular transform
+    # 3. turtle2 exists -> where is the target, seen from turtle2?
     try:
         t = tf_buffer.lookup_transform(
             to_frame,
@@ -229,7 +151,7 @@ def on_timer():
         )
         return
 
-    # 4. Publicar velocidades
+    # 4. Proportional controller -> velocity command
     msg = Twist()
 
     msg.angular.z = 1.0 * math.atan2(
@@ -259,7 +181,7 @@ def main(args=None):
 
     node = Node('turtle_tf2_frame_listener')
 
-    # Parámetro: qué frame seguir
+    # Parameter: which frame to follow
     target_frame = node.declare_parameter(
         'target_frame', 'turtle1'
     ).get_parameter_value().string_value
@@ -268,36 +190,47 @@ def main(args=None):
     tf_buffer = Buffer()
     TransformListener(tf_buffer, node)
 
-    # Publisher
+    # Publisher for turtle2's velocity
     publisher = node.create_publisher(Twist, 'turtle2/cmd_vel', 1)
 
-    # Servicio spawn
+    # Client of turtlesim's /spawn service
     spawner = node.create_client(Spawn, 'spawn')
 
-    # Timer
+    # Control loop: once per second
     node.create_timer(1.0, on_timer)
 
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
 
 
 if __name__ == '__main__':
     main()
-
 ```
+
+### Program flow
+
+```mermaid
+stateDiagram-v2
+    [*] --> WaitService
+    WaitService --> WaitSpawn: /spawn ready → request turtle2
+    WaitSpawn --> Chase: turtle2 created
+    Chase --> Chase: every 1 s: lookup_transform → publish Twist
+```
+
+> 💡 The timer runs at **1 Hz** and turtlesim applies each `cmd_vel` for 1 s, so the chase looks "jumpy". Change `create_timer(1.0, …)` to `create_timer(0.1, …)` and compare.
 
 ---
 
-# 6. Adding the Launch File
+## 4. Launch file
 
-Create:
+Create `learning_tf2_py/launch/turtle_listener.launch.py`. It starts the simulator, **one broadcaster per turtle** and the listener:
 
-```
-learning_tf2_py/launch/turtle_listener.launch.py
-```
-
-```py
+```python
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
@@ -306,6 +239,11 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument(
+            'target_frame',
+            default_value='turtle1',
+            description='Frame that turtle2 will chase'
+        ),
         Node(
             package='turtlesim',
             executable='turtlesim_node',
@@ -323,10 +261,6 @@ def generate_launch_description():
             name='broadcaster2',
             parameters=[{'turtlename': 'turtle2'}]
         ),
-        DeclareLaunchArgument(
-            'target_frame',
-            default_value='turtle1'
-        ),
         Node(
             package='learning_tf2_py',
             executable='turtle_tf2_listener',
@@ -338,17 +272,13 @@ def generate_launch_description():
 
 ---
 
-# 7. Updating setup.py
+## 5. Update `setup.py`
 
-Add the listener entry point:
-
-```py
+```python
 'turtle_tf2_listener = learning_tf2_py.turtle_tf2_listener:main',
 ```
 
-And include the launch file:
-
-```py
+```python
 ('share/' + package_name + '/launch', [
     'launch/static_broadcaster.launch.py',
     'launch/dynamic_broadcaster.launch.py',
@@ -358,54 +288,40 @@ And include the launch file:
 
 ---
 
-# 8. Running the Listener
+## 6. Build and run
 
-## 8.1 Build the workspace
-
-```
-colcon build
+```bash
+cd ~/ras_ws
+colcon build --packages-select learning_tf2_py
 source install/setup.bash
 ```
 
----
+**Terminal 1**
 
-## 8.2 Run using ros2 run
-
-```
-ros2 run learning_tf2_py turtle_tf2_listener --ros-args -p target_frame:=turtle1
-```
-
----
-
-## 8.3 Run using the launch file
-
-```
+```bash
 ros2 launch learning_tf2_py turtle_listener.launch.py
 ```
 
----
+**Terminal 2** — drive `turtle1` and watch `turtle2` follow it:
 
-## 8.4 Visualize in RViz2
-
-```
-rviz2
+```bash
+ros2 run turtlesim turtle_teleop_key
 ```
 
-Set:
+✅ **Checkpoint**
 
-- **Fixed Frame:** `world`  
-- Add **TF** display  
+- After ~2 s the log shows `Successfully spawned turtle2` and a second turtle appears at (4, 2).
+- `turtle2` moves toward `turtle1` and stops on top of it.
+- `ros2 run tf2_ros tf2_echo turtle2 turtle1` shows a translation close to `[0, 0, 0]` once it arrives.
 
-You will see:
+> ⚠️ Running the listener alone with `ros2 run learning_tf2_py turtle_tf2_listener` only works if **turtlesim and both broadcasters are already running** — otherwise it waits forever for `/spawn` or prints `Could not transform …`.
 
-- `world → turtle1`  
-- `world → turtle2`  
-- Turtle2 moving to chase Turtle1  
+### Visualize
+
+In RViz2 (Fixed Frame = `world`, add **TF**) you will see `world → turtle1` and `world → turtle2`, with `turtle2` converging on `turtle1`.
 
 ---
 
-## Navigation
-
-- [Back to Home](Home)  
-- [Before: Dynamic Transform Broadcaster](Dynamic-Transform-Broadcaster)  
-- [Next: Static Frame](Static-Frame)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Dynamic Broadcaster](Dynamic-Transform-Broadcaster) | [1 · TF2](Introduction-to-TF2) | [Adding a Static Frame](Static-Frame) |

@@ -1,55 +1,31 @@
-# Adding a Static Frame (camera_link)
+🏠 [Home](Home) › [1 · TF2](Introduction-to-TF2) › **Adding a Static Frame**
 
-In this tutorial, we add a **static frame** called `camera_link` to Turtle1.  
-This simulates a camera rigidly mounted on the robot.
+# Adding a Static Frame (`camera_link`)
 
-The resulting TF tree:
+Real robots carry sensors, and every sensor has its own frame. Here we simulate a **camera rigidly mounted 0.3 m in front of `turtle1`**: when the turtle moves, the camera moves with it, but the offset between them never changes.
 
-```
-world → turtle1 → camera_link
-```
-
----
-
-# 1. Definition
-
-A **static frame** is a coordinate frame that never changes relative to its parent.  
-It is published once, and TF2 keeps it available permanently.
-
-In this example:
-
-- `turtle1` moves  
-- `camera_link` stays fixed relative to `turtle1`  
-
----
-
-# 2. Why Is This Important?
-
-Static frames are essential for:
-
-- Mounting sensors (camera, LiDAR, IMU)  
-- Robot description (URDF)  
-- Calibration offsets  
-- Visualization in RViz2  
-
-This tutorial teaches how to extend the TF tree with a realistic robot frame.
-
----
-
-# 3. Creating the Static Frame File
-
-Add the file:
-
-```
-learning_tf2_py/learning_tf2_py/camera_link_broadcaster.py
+```mermaid
+flowchart LR
+    world -- "dynamic (turtle pose)" --> turtle1 -- "static (0.3, 0, 0)" --> camera_link
 ```
 
 ---
 
-# 4. Static Frame Code (No OOP)
+## 1. Key idea
 
-```py
+A static transform is expressed **relative to its parent**. Because the parent (`turtle1`) moves, `camera_link` also moves *in the world* — but the transform `turtle1 → camera_link` itself is constant, so a **static** broadcaster is the right tool.
+
+This is exactly how sensors are described in a robot (and what URDF does automatically with *fixed joints*, as you will see in the next module).
+
+---
+
+## 2. The code
+
+Create `learning_tf2_py/learning_tf2_py/camera_link_broadcaster.py`:
+
+```python
 import math
+
 import numpy as np
 
 import rclpy
@@ -92,10 +68,10 @@ def main(args=None):
 
     t = TransformStamped()
     t.header.stamp = node.get_clock().now().to_msg()
-    t.header.frame_id = 'turtle1'
-    t.child_frame_id = 'camera_link'
+    t.header.frame_id = 'turtle1'        # parent: the (moving) turtle
+    t.child_frame_id = 'camera_link'     # child: the camera
 
-    # Camera is mounted 0.3 units in front of the robot
+    # Camera is mounted 0.3 units in front of the turtle
     t.transform.translation.x = 0.3
     t.transform.translation.y = 0.0
     t.transform.translation.z = 0.0
@@ -108,22 +84,22 @@ def main(args=None):
 
     broadcaster.sendTransform(t)
 
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
 ```
 
 ---
 
-# 5. Launch File
+## 3. Launch file
 
-Create:
+Create `learning_tf2_py/launch/camera_link.launch.py`:
 
-```
-learning_tf2_py/launch/camera_link.launch.py
-```
-
-```py
+```python
 from launch import LaunchDescription
 from launch_ros.actions import Node
 
@@ -151,46 +127,40 @@ def generate_launch_description():
 
 ---
 
-# 6. Updating setup.py
+## 4. Update `setup.py`
 
-Add:
-
-```py
+```python
 'camera_link_broadcaster = learning_tf2_py.camera_link_broadcaster:main',
 ```
 
-And include the launch file:
-
-```py
+```python
 'launch/camera_link.launch.py',
 ```
 
 ---
 
-# 7. Running the Static Frame
+## 5. Run
 
-```
-colcon build
+```bash
+cd ~/ras_ws
+colcon build --packages-select learning_tf2_py
 source install/setup.bash
 ros2 launch learning_tf2_py camera_link.launch.py
 ```
 
-Open RViz2:
+In another terminal, drive the turtle (`ros2 run turtlesim turtle_teleop_key`) and open `rviz2` (Fixed Frame = `world`, add **TF**, enable *Show Names*).
 
-```
-rviz2
-```
+✅ **Checkpoint**
 
-Enable **TF** display.
-
-You will see:
-
-```
-world → turtle1 → camera_link
+```bash
+ros2 run tf2_ros tf2_echo turtle1 camera_link   # always [0.3, 0, 0] — never changes
+ros2 run tf2_ros tf2_echo world camera_link     # changes as the turtle moves
 ```
 
-## Navigation
+That is the key lesson: **a static transform can still move in the world** if its parent moves.
 
-- [Back to Home](Home)  
-- [Before: TF2 Listener](TF2-Listener)
-- [Next: Dynamic Frame](Dynamic-Frame)
+---
+
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [TF2 Listener](TF2-Listener) | [1 · TF2](Introduction-to-TF2) | [Adding a Dynamic Frame](Dynamic-Frame) |

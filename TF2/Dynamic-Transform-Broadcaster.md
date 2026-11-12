@@ -1,93 +1,40 @@
+🏠 [Home](Home) › [1 · TF2](Introduction-to-TF2) › **Dynamic Broadcaster**
+
 # Dynamic Transform Broadcaster
 
-A **dynamic transform** represents a relationship between two frames that changes over time.  
-Unlike static transforms, dynamic transforms must be published continuously, usually at a fixed rate or whenever new sensor data arrives.
+A **dynamic transform** changes over time, so it must be **re‑published continuously** (every time new data arrives or at a fixed rate). TF2 stores a short history of these transforms so other nodes can ask *"where was it at time t?"*.
 
-Dynamic transforms are essential for representing motion, joint rotation, mobile sensors, and any frame whose pose changes over time.
+**Goal of this page:** convert the pose of a **turtlesim** turtle into a TF frame `world → turtle1` that moves in real time.
 
----
-
-# 1. Explanation
-
-TF2 allows ROS 2 nodes to publish transformations between coordinate frames.  
-A **dynamic transform broadcaster** publishes transforms that change over time, typically based on sensor readings or robot motion.
-
-In this tutorial, we use **turtlesim** as a visual example:
-
-- Each turtle publishes its pose (`/turtleX/pose`)
-- The dynamic broadcaster converts that pose into a TF2 transform
-- TF2 then maintains a time‑varying transform tree
-
-This is the foundation for:
-
-- Robot localization  
-- Motion visualization  
-- Kinematics  
-- Sensor fusion  
-
----
-
-# 2. What Is a Dynamic Transform?
-
-A dynamic transform defines a **time‑varying spatial relationship**:
-
-```
-parent_frame → child_frame
+```mermaid
+flowchart LR
+    T["turtlesim_node"] -- "/turtle1/pose<br/>(turtlesim/Pose)" --> B["turtle_tf2_broadcaster"]
+    B -- "/tf<br/>world → turtle1" --> R["RViz2 / any listener"]
 ```
 
-Examples:
+---
 
-- `world → turtle1`  
-- `odom → base_link`  
-- `base_link → camera_pan`  
-- `arm_link_1 → arm_link_2`  
+## 1. When to use a dynamic transform
 
-These transforms must be updated continuously so TF2 can maintain an accurate history.
+- The robot **moves** (`odom → base_link`)
+- A **joint** rotates or slides (wheels, arms, pan‑tilt units)
+- A sensor changes orientation (gimbal)
+
+These transforms feed real‑time visualization, kinematics, navigation and SLAM.
 
 ---
 
-# 3. Why Use Dynamic Transforms?
+## 2. The broadcaster code
 
-Dynamic transforms are required when:
+The package already exists (previous page). Create `learning_tf2_py/learning_tf2_py/turtle_tf2_broadcaster.py`:
 
-- A robot is moving  
-- A joint rotates or translates  
-- A sensor changes orientation  
-- A frame depends on time  
-
-Dynamic transforms enable:
-
-- Real‑time visualization in RViz2  
-- Motion tracking  
-- Kinematic chains  
-- Sensor alignment  
-- Navigation and SLAM  
-
----
-
-# 4. Creating the Dynamic Broadcaster File
-
-Since the package **was already created in the previous module**, here we only add a new Python file.
-
-Create:
-
-```
-learning_tf2_py/learning_tf2_py/turtle_tf2_broadcaster.py
-```
-
-(ROS 2 does **not** require making Python files executable.)
-
----
-
-# 5. Include the Dynamic Broadcaster Code
-
-```py
+```python
 import math
+
 import numpy as np
 
 import rclpy
 from rclpy.node import Node
-
 from geometry_msgs.msg import TransformStamped
 from turtlesim.msg import Pose
 from tf2_ros import TransformBroadcaster
@@ -120,18 +67,19 @@ def quaternion_from_euler(ai, aj, ak):
 
 
 def handle_pose(msg, node, broadcaster, turtlename):
+    """Called every time turtlesim publishes a new pose."""
     t = TransformStamped()
 
     t.header.stamp = node.get_clock().now().to_msg()
-    t.header.frame_id = 'world'
-    t.child_frame_id = turtlename
+    t.header.frame_id = 'world'          # parent
+    t.child_frame_id = turtlename        # child
 
-    # Translation
+    # Turtlesim lives in 2D: copy x, y and use z = 0
     t.transform.translation.x = msg.x
     t.transform.translation.y = msg.y
     t.transform.translation.z = 0.0
 
-    # Rotation (only yaw)
+    # Only rotation around z (yaw = theta)
     q = quaternion_from_euler(0.0, 0.0, msg.theta)
     t.transform.rotation.x = q[0]
     t.transform.rotation.y = q[1]
@@ -143,9 +91,9 @@ def handle_pose(msg, node, broadcaster, turtlename):
 
 def main(args=None):
     rclpy.init(args=args)
-
     node = Node('turtle_tf2_frame_publisher')
 
+    # Parameter: which turtle to follow (default: "turtle")
     turtlename = node.declare_parameter(
         'turtlename', 'turtle').get_parameter_value().string_value
 
@@ -158,45 +106,57 @@ def main(args=None):
         1
     )
 
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
 ```
+
+### How it works
+
+1. The node reads the parameter **`turtlename`** (e.g., `turtle1`).
+2. It subscribes to `/<turtlename>/pose`; turtlesim publishes it ~60 times per second.
+3. Every pose message is converted to a `TransformStamped` and sent with a **`TransformBroadcaster`** (topic `/tf`).
+
+> 💡 Compare with the static broadcaster: same message, different broadcaster class, and it is called **every time new data arrives** instead of only once.
 
 ---
 
-# 6. Adding the Launch File
+## 3. Launch file
 
-Create:
+Create `learning_tf2_py/launch/dynamic_broadcaster.launch.py`. It starts **turtlesim** and the broadcaster together:
 
-```
-learning_tf2_py/launch/dynamic_broadcaster.launch.py
-```
-
-```py
+```python
 from launch import LaunchDescription
 from launch_ros.actions import Node
 
+
 def generate_launch_description():
     return LaunchDescription([
+        Node(
+            package='turtlesim',
+            executable='turtlesim_node',
+            name='sim'
+        ),
         Node(
             package='learning_tf2_py',
             executable='turtle_tf2_broadcaster',
             name='dynamic_broadcaster',
             parameters=[{'turtlename': 'turtle1'}]
-        )
+        ),
     ])
 ```
 
 ---
 
-# 7. Updating setup.py
+## 4. Update `setup.py`
 
-Since the package already exists, we only **add the new executable and launch file**.
+Add the new executable to `entry_points`:
 
-Your `setup.py` should now include:
-
-```py
+```python
 entry_points={
     'console_scripts': [
         'static_turtle_tf2_broadcaster = learning_tf2_py.static_turtle_tf2_broadcaster:main',
@@ -205,9 +165,9 @@ entry_points={
 },
 ```
 
-And add the launch file:
+…and the new launch file to `data_files`:
 
-```py
+```python
 ('share/' + package_name + '/launch', [
     'launch/static_broadcaster.launch.py',
     'launch/dynamic_broadcaster.launch.py',
@@ -216,56 +176,42 @@ And add the launch file:
 
 ---
 
-# 8. Testing the Dynamic Broadcaster
+## 5. Build and test
 
-## 8.1 Build the workspace
-
-```
-colcon build
+```bash
+cd ~/ras_ws
+colcon build --packages-select learning_tf2_py
 source install/setup.bash
 ```
 
----
+**Terminal 1 — turtlesim + broadcaster**
 
-## 8.2 Run using ros2 run
-
-```
-ros2 run learning_tf2_py turtle_tf2_broadcaster --ros-args -p turtlename:=turtle1
-```
-
----
-
-## 8.3 Run using the launch file
-
-```
+```bash
 ros2 launch learning_tf2_py dynamic_broadcaster.launch.py
 ```
 
+*(Equivalent without launch file: `ros2 run turtlesim turtlesim_node` in one terminal and `ros2 run learning_tf2_py turtle_tf2_broadcaster --ros-args -p turtlename:=turtle1` in another.)*
+
+**Terminal 2 — drive the turtle with the arrow keys**
+
+```bash
+ros2 run turtlesim turtle_teleop_key
+```
+
+> ⚠️ The teleop terminal must have the **keyboard focus** for the arrows to work.
+
+**Terminal 3 — watch the transform change**
+
+```bash
+ros2 run tf2_ros tf2_echo world turtle1
+```
+
+✅ **Checkpoint** — the translation changes while you drive the turtle. In RViz2 (**Fixed Frame** = `world`, add **TF**) the `turtle1` frame moves with the turtle.
+
+> 💡 Turtlesim's window goes from (0, 0) to (11, 11). The turtle starts at (5.54, 5.54), so in RViz the frame appears ~5.5 m away from `world`: zoom out if you don't see it.
+
 ---
 
-## 8.4 Visualize in RViz2
-
-```
-rviz2
-```
-
-Set:
-
-- **Fixed Frame:** `world`  
-- Add **TF** display  
-
-You should now see:
-
-```
-world → turtle1
-```
-
-moving in real time as the turtle moves.
-
----
-
-## Navigation
-
-- [Back to Home](Home)  
-- [Before: Static Transform Broadcaster](Static-Transform-Broadcaster)  
-- [Next: TF2 Listener](TF2-Listener)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Static Broadcaster](Static-Transform-Broadcaster) | [1 · TF2](Introduction-to-TF2) | [TF2 Listener](TF2-Listener) |

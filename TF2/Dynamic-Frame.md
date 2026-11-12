@@ -1,58 +1,42 @@
-# Adding a Dynamic Frame (camera_optical_frame)
+🏠 [Home](Home) › [1 · TF2](Introduction-to-TF2) › **Adding a Dynamic Frame**
 
-In this tutorial, we add a **dynamic frame** called `camera_optical_frame` that rotates relative to `camera_link`.
+# Adding a Dynamic Frame (`camera_optical_frame`)
+
+Now we add a frame that **rotates continuously** relative to `camera_link`, like a camera on a spinning gimbal.
+
+```mermaid
+flowchart LR
+    world -- dynamic --> turtle1 -- static --> camera_link -- "dynamic (rotating)" --> camera_optical_frame
+```
 
 This simulates:
 
-- A gimbal  
-- A rotating sensor  
-- A camera optical frame (standard in ROS)  
-
-The resulting TF tree:
-
-```
-world → turtle1 → camera_link → camera_optical_frame
-```
+- a gimbal or pan‑tilt unit
+- a spinning sensor
+- any **time‑varying** transform that is not driven by an external topic
 
 ---
 
-# 1. Definition
+## 1. Publishing at a fixed rate: use a **timer**
 
-A **dynamic frame** is a frame whose pose changes over time relative to its parent.
+Unlike the turtle broadcaster (which reacts to `/turtle1/pose` messages), this node has no input topic: it must generate a new transform **30 times per second** by itself. In ROS 2 the correct tool is a **timer**:
 
-In this example:
-
-- `camera_link` is static  
-- `camera_optical_frame` rotates continuously  
-
----
-
-# 2. Why Is This Important?
-
-Dynamic frames are used for:
-
-- Moving sensors  
-- Gimbals  
-- Optical frames  
-- Debugging TF2 motion  
-- Understanding time‑varying transforms  
-
----
-
-# 3. Creating the Dynamic Frame File
-
-Add:
-
-```
-learning_tf2_py/learning_tf2_py/camera_optical_broadcaster.py
+```python
+node.create_timer(1.0 / 30.0, on_timer)   # call on_timer() at 30 Hz
+rclpy.spin(node)                          # the timer only fires while the node spins
 ```
 
+> ⚠️ **Do not use `while rclpy.ok(): … rate.sleep()`** in a single‑threaded rclpy node. `Rate.sleep()` waits for a timer that is only serviced while the node is *spinning*, so the loop publishes **once and freezes forever**. Timers + `spin()` is the idiomatic ROS 2 pattern.
+
 ---
 
-# 4. Dynamic Frame Code (No OOP)
+## 2. The code
 
-```py
+Create `learning_tf2_py/learning_tf2_py/camera_optical_broadcaster.py`:
+
+```python
 import math
+
 import numpy as np
 
 import rclpy
@@ -92,11 +76,11 @@ def main(args=None):
     node = Node('camera_optical_broadcaster')
 
     broadcaster = TransformBroadcaster(node)
-    rate = node.create_rate(30)
 
-    angle = 0.0
+    # A mutable container so the timer callback can update the angle
+    state = {'angle': 0.0}
 
-    while rclpy.ok():
+    def on_timer():
         t = TransformStamped()
         t.header.stamp = node.get_clock().now().to_msg()
         t.header.frame_id = 'camera_link'
@@ -106,32 +90,35 @@ def main(args=None):
         t.transform.translation.y = 0.0
         t.transform.translation.z = 0.0
 
-        q = quaternion_from_euler(0.0, 0.0, angle)
+        # Rotate around z: +0.05 rad every tick (30 Hz -> 1.5 rad/s)
+        q = quaternion_from_euler(0.0, 0.0, state['angle'])
         t.transform.rotation.x = q[0]
         t.transform.rotation.y = q[1]
         t.transform.rotation.z = q[2]
         t.transform.rotation.w = q[3]
 
         broadcaster.sendTransform(t)
+        state['angle'] += 0.05
 
-        angle += 0.05
-        rate.sleep()
+    # 30 Hz timer: the callback runs every 1/30 s while the node spins
+    node.create_timer(1.0 / 30.0, on_timer)
 
-    node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
 ```
 
 ---
 
-# 5. Launch File
+## 3. Launch file
 
-Create:
+Create `learning_tf2_py/launch/camera_optical.launch.py`:
 
-```
-learning_tf2_py/launch/camera_optical.launch.py
-```
-
-```py
+```python
 from launch import LaunchDescription
 from launch_ros.actions import Node
 
@@ -164,48 +151,71 @@ def generate_launch_description():
 
 ---
 
-# 6. Updating setup.py
+## 4. Update `setup.py`
 
-Add:
-
-```py
+```python
 'camera_optical_broadcaster = learning_tf2_py.camera_optical_broadcaster:main',
 ```
 
-And include the launch file:
-
-```py
+```python
 'launch/camera_optical.launch.py',
+```
+
+Your final `setup.py` lists should look like this:
+
+```python
+data_files=[
+    ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
+    ('share/' + package_name, ['package.xml']),
+    ('share/' + package_name + '/launch', [
+        'launch/static_broadcaster.launch.py',
+        'launch/dynamic_broadcaster.launch.py',
+        'launch/turtle_listener.launch.py',
+        'launch/camera_link.launch.py',
+        'launch/camera_optical.launch.py',
+    ]),
+],
+...
+entry_points={
+    'console_scripts': [
+        'static_turtle_tf2_broadcaster = learning_tf2_py.static_turtle_tf2_broadcaster:main',
+        'turtle_tf2_broadcaster = learning_tf2_py.turtle_tf2_broadcaster:main',
+        'turtle_tf2_listener = learning_tf2_py.turtle_tf2_listener:main',
+        'camera_link_broadcaster = learning_tf2_py.camera_link_broadcaster:main',
+        'camera_optical_broadcaster = learning_tf2_py.camera_optical_broadcaster:main',
+    ],
+},
 ```
 
 ---
 
-# 7. Running the Dynamic Frame
+## 5. Run
 
-```
-colcon build
+```bash
+cd ~/ras_ws
+colcon build --packages-select learning_tf2_py
 source install/setup.bash
 ros2 launch learning_tf2_py camera_optical.launch.py
 ```
 
-Open RViz2:
+✅ **Checkpoint**
 
-```
-rviz2
-```
-
-Enable **TF** display.
-
-You will see:
-
-```
-world → turtle1 → camera_link → camera_optical_frame
+```bash
+ros2 topic hz /tf                                         # ~90 Hz in total (turtle ~60 Hz + optical 30 Hz)
+ros2 run tf2_ros tf2_echo camera_link camera_optical_frame   # the rotation keeps changing
+ros2 run tf2_tools view_frames                            # generates frames_*.pdf with the full tree
 ```
 
-with `camera_optical_frame` rotating smoothly.
+The tree generated by `view_frames` should look like this:
 
-## Navigation
+![TF tree world → turtle1 → camera_link → camera_optical_frame](images/tf2/tf_tree_camera.png)
 
-- [Back to Home](Home)  
-- [Before: Static Frame](Static-Frame)
-- [Next: TF2 Summary](TF2-Summary)
+In RViz2 (Fixed Frame = `world`, **TF** display) the `camera_optical_frame` axes spin smoothly on top of the turtle.
+
+> 💡 In real cameras the **optical frame** follows a different convention: **z forward, x right, y down**. It is usually a *static* rotation `(-π/2, 0, -π/2)` from `camera_link`. Here we make it spin only to practice dynamic transforms.
+
+---
+
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Adding a Static Frame](Static-Frame) | [1 · TF2](Introduction-to-TF2) | [TF2 Summary](TF2-Summary) |

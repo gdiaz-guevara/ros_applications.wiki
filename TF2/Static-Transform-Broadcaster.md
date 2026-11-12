@@ -1,118 +1,73 @@
+🏠 [Home](Home) › [1 · TF2](Introduction-to-TF2) › **Static Broadcaster**
+
 # Static Transform Broadcaster
 
-A **static transform** represents a fixed relationship between two coordinate frames.  
-Unlike dynamic transforms, static transforms never change over time and only need to be published once.
+A **static transform** describes a relationship between two frames that **never changes** — for example a LiDAR screwed to the robot chassis. It is published **once** on the latched topic `/tf_static`, and every node that starts later still receives it.
 
-Static transforms are essential for describing rigid relationships in a robot, such as sensors mounted on a frame, fixed links, or world-to-map alignment.
+**Goal of this page:** create the `learning_tf2_py` package and a node that publishes `world → <any frame>` with a position and orientation given on the command line.
+
+```mermaid
+flowchart LR
+    world -- "static: (x, y, z, roll, pitch, yaw)" --> mystaticturtle
+```
 
 ---
 
-# 1. Explanation
+## 1. When to use a static transform
 
-TF2 allows ROS 2 nodes to publish transformations between frames.  
-A **static transform broadcaster** publishes a transform that does not change over time.  
-Because the transform is constant, TF2 stores it permanently and does not require continuous updates.
+- A sensor or component is **rigidly attached** (camera, LiDAR, IMU, GPS antenna)
+- The offset is **known beforehand** (CAD, measurement, calibration)
+- It does **not depend on time**
 
-This makes static transforms ideal for:
-
-- Robot description  
-- Sensor mounting  
-- Fixed coordinate frames  
-- Calibration offsets  
+Advantages: published once (no CPU cost), always available to late subscribers.
 
 ---
 
-# 2. What Is a Static Transform?
+## 2. Create the package
 
-A static transform defines a **permanent spatial relationship** between two frames:
-
-```
-parent_frame → child_frame
-```
-
-Examples:
-
-- `world → camera_link`  
-- `base_link → imu`  
-- `map → world`  
-
-A static transform includes:
-
-- Translation (x, y, z)  
-- Rotation (roll, pitch, yaw → quaternion)  
-
-Once published, TF2 keeps the transform available for all nodes.
-
----
-
-# 3. Why Use Static Transforms?
-
-Static transforms are used when:
-
-- A sensor or component is rigidly attached  
-- The transform is known beforehand  
-- The transform does not depend on time  
-
-Advantages:
-
-- Published once → no CPU usage  
-- Latched → always available  
-- Perfect for robot URDF, sensors, and calibration  
-
----
-
-# 4. Creating the Package
-
-Inside your workspace (`ras_ws/src`):
-
-```
-ros2 pkg create learning_tf2_py --build-type ament_python
+```bash
+cd ~/ras_ws/src
+ros2 pkg create learning_tf2_py --build-type ament_python \
+  --dependencies rclpy geometry_msgs tf2_ros turtlesim
+mkdir -p learning_tf2_py/launch
 ```
 
-This creates:
+`--dependencies` writes the required `<depend>` tags in `package.xml` for you. The result:
 
-```
+```text
 learning_tf2_py/
 ├── package.xml
 ├── setup.py
-├── resource/
-│   └── learning_tf2_py
+├── setup.cfg
+├── resource/learning_tf2_py
+├── launch/                         ← created by mkdir
 └── learning_tf2_py/
-    └── __init__.py
+    └── __init__.py                 ← your Python nodes go in THIS folder
 ```
+
+> ⚠️ There are **two** folders called `learning_tf2_py`. Python nodes go in the **inner** one (`learning_tf2_py/learning_tf2_py/`), next to `__init__.py`.
 
 ---
 
-# 5. Creating the Static Broadcaster File
+## 3. The broadcaster code
 
-Create the file:
+Create `learning_tf2_py/learning_tf2_py/static_turtle_tf2_broadcaster.py`:
 
-```
-learning_tf2_py/learning_tf2_py/static_turtle_tf2_broadcaster.py
-```
-
-Make it executable:
-
-```
-chmod +x learning_tf2_py/learning_tf2_py/static_turtle_tf2_broadcaster.py
-```
-
----
-
-# 6. Include the Static Broadcaster Code
-
-```py
+```python
 import math
 import sys
+
 import numpy as np
 
 import rclpy
 from rclpy.node import Node
+from rclpy.utilities import remove_ros_args
 from geometry_msgs.msg import TransformStamped
 from tf2_ros.static_transform_broadcaster import StaticTransformBroadcaster
 
 
 def quaternion_from_euler(ai, aj, ak):
+    """Convert roll (ai), pitch (aj), yaw (ak) in radians to a quaternion [x, y, z, w]."""
     ai /= 2.0
     aj /= 2.0
     ak /= 2.0
@@ -138,82 +93,103 @@ def quaternion_from_euler(ai, aj, ak):
     return q
 
 
-def publish_static_transform(node, args):
+def publish_static_transform(node, broadcaster, args):
     t = TransformStamped()
 
+    # Header: when, and in which PARENT frame the transform is expressed
     t.header.stamp = node.get_clock().now().to_msg()
     t.header.frame_id = 'world'
     t.child_frame_id = args[1]
 
+    # Translation (meters)
     t.transform.translation.x = float(args[2])
     t.transform.translation.y = float(args[3])
     t.transform.translation.z = float(args[4])
 
+    # Rotation: roll, pitch, yaw (radians) -> quaternion
     q = quaternion_from_euler(
         float(args[5]), float(args[6]), float(args[7])
     )
-
     t.transform.rotation.x = q[0]
     t.transform.rotation.y = q[1]
     t.transform.rotation.z = q[2]
     t.transform.rotation.w = q[3]
 
-    broadcaster = StaticTransformBroadcaster(node)
     broadcaster.sendTransform(t)
 
 
 def main():
-    if len(sys.argv) != 8:
-        print("Usage: static_turtle_tf2_broadcaster child x y z roll pitch yaw")
+    # When the node is started from a launch file, ROS appends extra
+    # arguments (--ros-args -r __node:=...). Remove them before counting.
+    args = remove_ros_args(sys.argv)
+
+    if len(args) != 8:
+        print('Usage: static_turtle_tf2_broadcaster child x y z roll pitch yaw')
         sys.exit(1)
 
-    if sys.argv[1] == 'world':
+    if args[1] == 'world':
         print('Child frame cannot be "world"')
         sys.exit(2)
 
     rclpy.init()
     node = Node('static_turtle_tf2_broadcaster')
 
-    publish_static_transform(node, sys.argv)
+    # Keep a reference to the broadcaster for the whole life of the node
+    broadcaster = StaticTransformBroadcaster(node)
+    publish_static_transform(node, broadcaster, args)
+    node.get_logger().info(f'Publishing static transform world -> {args[1]}')
 
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(node)          # keep the node alive
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
 ```
+
+### How it works
+
+| Part | Explanation |
+|------|-------------|
+| `quaternion_from_euler()` | Converts the human‑friendly roll/pitch/yaw into the quaternion that `TransformStamped` needs. You will reuse this helper in every TF2 node. |
+| `TransformStamped` | The message that carries one transform: `header.frame_id` (**parent**), `child_frame_id` (**child**), translation and rotation. |
+| `StaticTransformBroadcaster` | Publishes on `/tf_static` with *transient local* durability, so nodes started later still receive it. |
+| `remove_ros_args()` | Removes the `--ros-args ...` that `ros2 launch` adds, so the argument count check works both with `ros2 run` and with a launch file. |
+| `rclpy.spin(node)` | Keeps the process alive. If the node exits, the transform disappears for new listeners. |
 
 ---
 
-# 7. Adding the Launch File (Optional)
+## 4. Launch file
 
-Static transforms are often launched manually, but you may include a launch file.
+Create `learning_tf2_py/launch/static_broadcaster.launch.py`:
 
-Create:
-
-```
-learning_tf2_py/launch/static_broadcaster.launch.py
-```
-
-```py
+```python
 from launch import LaunchDescription
 from launch_ros.actions import Node
+
 
 def generate_launch_description():
     return LaunchDescription([
         Node(
             package='learning_tf2_py',
             executable='static_turtle_tf2_broadcaster',
-            name='static_broadcaster'
+            name='static_broadcaster',
+            # child_frame       x    y    z   roll pitch yaw
+            arguments=['mystaticturtle', '0', '0', '1', '0', '0', '0'],
         )
     ])
 ```
 
+> ⚠️ The node **requires 7 arguments**. A launch file without `arguments=[...]` makes the node exit immediately with `process has died ... exit code 1`.
+
 ---
 
-# 8. Updating setup.py
+## 5. Register the node and the launch file in `setup.py`
 
-Replace your `setup.py` with this complete version:
+Replace `learning_tf2_py/setup.py` with:
 
-```py
+```python
 from setuptools import setup
 
 package_name = 'learning_tf2_py'
@@ -239,71 +215,71 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            # <executable name> = <python module>:<function>
             'static_turtle_tf2_broadcaster = learning_tf2_py.static_turtle_tf2_broadcaster:main',
         ],
     },
 )
 ```
 
-This:
+- `data_files` → copies the launch file to `install/` so `ros2 launch` can find it.
+- `entry_points` → creates the executable used by `ros2 run`.
 
-- Registers the launch file  
-- Registers the Python executable  
-- Makes the node runnable with `ros2 run`  
+> 💡 In the next pages you will **add lines** to these two lists every time you create a node or a launch file.
 
 ---
 
-# 9. Testing the Static Broadcaster
+## 6. Build and test
 
-## 9.1 Build the workspace
-
-```
-colcon build
+```bash
+cd ~/ras_ws
+colcon build --packages-select learning_tf2_py
 source install/setup.bash
 ```
 
----
+### 6.1 With `ros2 run`
 
-## 9.2 Run using ros2 run
-
-```
-ros2 run learning_tf2_py static_turtle_tf2_broadcaster \
-  turtle1 2 3 0 0 0 1.57
+```bash
+ros2 run learning_tf2_py static_turtle_tf2_broadcaster mystaticturtle 0 0 1 0 0 0
 ```
 
-Meaning:
+Arguments: `child_frame x y z roll pitch yaw` (meters and radians).
 
-```
-child_frame x y z roll pitch yaw
-```
+### 6.2 With the launch file
 
----
-
-## 9.3 Run using the launch file
-
-```
+```bash
 ros2 launch learning_tf2_py static_broadcaster.launch.py
 ```
 
----
+### 6.3 Verify
 
-## 9.4 Visualize in RViz2
+In a **second terminal**:
 
+```bash
+ros2 run tf2_ros tf2_echo world mystaticturtle
 ```
+
+✅ **Checkpoint** — you should see:
+
+```text
+- Translation: [0.000, 0.000, 1.000]
+- Rotation: in Quaternion [0.000, 0.000, 0.000, 1.000]
+```
+
+You can also inspect the raw message: `ros2 topic echo /tf_static`.
+
+### 6.4 Visualize in RViz2
+
+```bash
 rviz2
 ```
 
-Set:
+Set **Fixed Frame** = `world`, add a **TF** display: `mystaticturtle` appears 1 m above `world`.
 
-- **Fixed Frame:** `world`  
-- Add **TF** display  
-
-You should now see your static frame appear under `world`.
+> 💡 Try it: run the node with `mystaticturtle 2 3 0 0 0 1.57` — the frame moves to (2, 3) and rotates 90° (1.57 rad) around z.
 
 ---
 
-# Navigation
-
-- [Back to Home](Home)  
-- [Before: Introduction](Introduction-to-TF2)  
-- [Next: Dynamic Transform Broadcaster](Dynamic-Transform-Broadcaster)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Introduction to TF2](Introduction-to-TF2) | [1 · TF2](Introduction-to-TF2) | [Dynamic Broadcaster](Dynamic-Transform-Broadcaster) |

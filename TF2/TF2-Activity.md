@@ -1,217 +1,168 @@
-# TF2 Activities
+🏠 [Home](Home) › [1 · TF2](Introduction-to-TF2) › **TF2 Activity**
 
-This page contains a set of hands‑on activities designed to reinforce everything you learned in the TF2 module.  
-These exercises help you build intuition, confidence, and fluency with frames, broadcasters, and listeners.
+# 📝 TF2 Activities
 
-The goal is simple:  
-**practice creating, extending, and understanding TF trees in realistic robotics scenarios.**
+Practice creating, extending and debugging TF trees. Activities 1–5 are **required**; ⭐ activities are **extra/bonus**.
 
----
-
-# 1. What You Will Practice
-
-By completing these activities, you will:
-
-- Create new frames (static and dynamic)
-- Extend the TF tree with realistic sensor frames
-- Visualize transforms in RViz2
-- Debug missing or incorrect transforms
-- Modify listeners to follow different frames
-- Build multi‑frame setups similar to real robots
-
-These skills are essential for any robotics system that uses multiple sensors, moving parts, or coordinate conversions.
+**Before you start:** finish every page of the TF2 module. All activities extend the `learning_tf2_py` package.
 
 ---
 
-# 2. Helpful Hints: What Counts as a Sensor Frame?
+## Helpful hint: what is a "sensor frame"?
 
-A *sensor frame* is simply a TF frame that represents the position and orientation of a sensor mounted on the robot.
+A sensor frame is just a TF frame with a meaningful name that marks **where a sensor is and how it is oriented**. Standard names used in real robots:
 
-It is **not** a special type of frame — it is just a transform with a meaningful name and purpose.
+| Sensor | Typical transform |
+|--------|-------------------|
+| Camera | `base_link → camera_link → camera_optical_frame` |
+| 2D/3D LiDAR | `base_link → lidar_link` |
+| IMU | `base_link → imu_link` |
+| GPS | `base_link → gps_link` |
+| Radar | `base_link → radar_link` |
 
-Here are examples you can use as inspiration:
-
-## Common Sensor Frames in Real Robots
-
-### Camera
-```
-base_link → camera_link
-camera_link → camera_optical_frame
-```
-
-### LiDAR
-```
-base_link → lidar_link
-```
-
-### IMU
-```
-base_link → imu_link
-```
-
-### GPS
-```
-base_link → gps_link
-```
-
-### Radar
-```
-base_link → radar_link
-```
-
-### Microphone Array
-```
-base_link → mic_array_link
-```
-
-These are standard in mobile robots, drones, industrial arms, AGVs, and autonomous vehicles.
+In turtlesim, use `turtle1` as if it were `base_link`.
 
 ---
 
-# 3. Sensor Frames in Turtlesim
+## Activity 1 — Add a static `lidar_link`
 
-Turtlesim has no sensors, but you can *simulate* them by adding frames such as:
+Create a new node `lidar_link_broadcaster.py` that publishes a **static** transform:
 
-```
-turtle1 → camera_link
-turtle1 → lidar_link
-turtle1 → imu_link
-camera_link → camera_optical_frame
-lidar_link → lidar_beam
+```text
+turtle1 → lidar_link     translation (−0.2, 0.0, 0.3), rotation yaw = π (looking backward)
 ```
 
-This is a great way to practice building realistic TF trees.
+**Requirements**
+- New executable registered in `setup.py`
+- A launch file `lidar_link.launch.py` that starts turtlesim, the turtle broadcaster and your node
+
+**Verify**: `ros2 run tf2_ros tf2_echo turtle1 lidar_link` prints your values; in RViz the red x‑axis of `lidar_link` points **backward**.
 
 ---
 
-# 4. Activities
+## Activity 2 — A dynamic `lidar_beam`
 
-## Activity 1 — Add a New Static Frame
+Create `lidar_beam_broadcaster.py` publishing `lidar_link → lidar_beam` **with a 30 Hz timer** (see [Dynamic Frame](Dynamic-Frame)). Implement **two motion patterns**, selected with a ROS parameter `mode`:
 
-Create a new static frame attached to `turtle1`, for example:
+| `mode` | Motion |
+|--------|--------|
+| `rotate` | Constant rotation around z (like a spinning LiDAR) |
+| `sweep` | Oscillation `yaw = 0.8·sin(t)` (like a sweeping scanner) |
 
+```bash
+ros2 run learning_tf2_py lidar_beam_broadcaster --ros-args -p mode:=sweep
 ```
-turtle1 → lidar_link
-```
 
-Choose any translation and rotation you want.  
-Visualize it in RViz2 and confirm it appears correctly in the TF tree.
+💡 Hint: `t = node.get_clock().now().nanoseconds * 1e-9` gives the time in seconds.
 
 ---
 
-## Activity 2 — Add a Dynamic Frame
+## Activity 3 — Make turtle2 chase a different frame
 
-Create a dynamic frame that rotates or oscillates relative to `lidar_link`, such as:
+The listener already accepts the parameter `target_frame`. Run:
 
+```bash
+# Terminal 1 — simulator, broadcasters and listener chasing camera_link
+ros2 launch learning_tf2_py turtle_listener.launch.py target_frame:=camera_link
+# Terminal 2 — publish camera_link on top of turtle1
+ros2 run learning_tf2_py camera_link_broadcaster
+# Terminal 3 — drive turtle1
+ros2 run turtlesim turtle_teleop_key
 ```
-lidar_link → lidar_beam
-```
 
-Try different motion patterns:
+Repeat with `lidar_link` (Activity 1) and `camera_optical_frame`.
 
-- rotation  
-- sinusoidal movement  
-- oscillation  
-
-Observe the motion in RViz2.
+**Answer in your report:** Where does turtle2 stop in each case? Why does chasing `lidar_link` make turtle2 stop **behind** turtle1? What happens with `camera_optical_frame` and why?
 
 ---
 
-## Activity 3 — Make Turtle2 Follow a Different Frame
+## Activity 4 — Your own TF tree (≥ 5 frames)
 
-Modify the listener so that Turtle2 follows:
+Design a tree that mixes static, dynamic and sensor frames, for example:
 
-- `camera_link`
-- `lidar_link`
-- `camera_optical_frame`
+```mermaid
+flowchart TD
+    world --> turtle1 --> base_link
+    base_link --> imu_link
+    base_link --> camera_link --> camera_optical_frame
+    base_link --> lidar_link --> lidar_beam
+```
 
-Compare how the motion changes depending on the target frame.
+Generate the diagram with `ros2 run tf2_tools view_frames` and include the PDF/PNG in your report.
 
 ---
 
-## Activity 4 — Build a Custom TF Tree
+## Activity 5 — Debug a broken tree
 
-Design your own TF tree with at least **five frames**, mixing:
+1. Start `camera_optical.launch.py`.
+2. Edit `camera_optical_broadcaster.py` and change the parent to `'camera_lnk'` (typo). Rebuild and relaunch.
+3. Diagnose the problem **only** with these tools:
 
-- static frames  
-- dynamic frames  
-- sensor frames  
-
-Example:
-
-```
-turtle1 → base_link → imu_link → imu_rotating_frame → sensor_frame
-```
-
-Visualize it in RViz2 and generate a TF tree diagram using:
-
-```
+```bash
+ros2 run tf2_ros tf2_echo world camera_optical_frame
+ros2 run tf2_ros tf2_monitor
 ros2 run tf2_tools view_frames
 ```
 
----
-
-## Activity 5 — Debug a Missing Frame
-
-Intentionally break a frame name in a broadcaster or listener.  
-Use:
-
-```
-ros2 run tf2_ros tf2_echo
-ros2 run tf2_ros tf2_monitor
-```
-
-to diagnose the issue.
-
-This helps you understand how TF2 behaves when transforms are missing or delayed.
+**Answer:** what error message did each tool give? How does the tree look in `view_frames`? (Hint: you now have **two** trees.)
 
 ---
 
-## Activity 6 — Create a Multi‑Robot TF Setup
+## ⭐ Extra Activity 6 — Multi‑robot TF
 
-Launch two turtles and give each one:
+Spawn a third turtle (service `/spawn`) and give each turtle its own sensor frames with a **prefix**:
 
-- a static frame  
-- a dynamic frame  
-
-Example:
-
-```
-turtle1 → camera_link → camera_optical_frame
-turtle2 → lidar_link → lidar_beam
+```text
+turtle1 → turtle1/camera_link → turtle1/camera_optical_frame
+turtle2 → turtle2/lidar_link  → turtle2/lidar_beam
 ```
 
-Visualize the full TF tree in RViz2.
+Why do multi‑robot systems need prefixes (or namespaces) in frame names?
+
+## ⭐ Extra Activity 7 — Transform a point
+
+Write a node that, every second, takes the point **(1, 0, 0) expressed in `camera_link`** and prints its coordinates in `world`, using:
+
+```python
+from geometry_msgs.msg import PointStamped
+import tf2_geometry_msgs  # registers the PointStamped transform
+p_world = tf_buffer.transform(p_camera, 'world')
+```
+
+Verify by hand: when turtle1 looks along +x at (5.54, 5.54), the result must be (6.84, 5.54, 0).
+
+## ⭐ Extra Activity 8 — Time travel
+
+Modify the listener so turtle2 chases **where turtle1 was 5 seconds ago**. Look up the transform at a past time:
+
+```python
+when = node.get_clock().now() - rclpy.duration.Duration(seconds=5.0)
+t = tf_buffer.lookup_transform_full(
+    target_frame='turtle2', target_time=node.get_clock().now(),
+    source_frame='turtle1', source_time=when,
+    fixed_frame='world')
+```
 
 ---
 
-# 5. Tips for Success
+## Deliverables
 
-- Use meaningful names (`camera_link`, not `frame123`)
-- Keep offsets small and realistic
-- Visualize often in RViz2
-- Use `tf2_echo` to inspect transforms
-- Use `view_frames` to generate a TF tree diagram
-- Think like a robot: every sensor has a frame
+- Your `learning_tf2_py` package (zip or Git link)
+- A short report (PDF) with: RViz screenshots for Activities 1, 2 and 4, the `view_frames` diagram, and the answers to Activities 3 and 5
+
+## Evaluation
+
+| Criterion | Points |
+|-----------|--------|
+| Activities 1–2 work (static + dynamic with both modes) | 30 |
+| Activity 3 — correct execution and explanation | 20 |
+| Activity 4 — tree with ≥ 5 frames + diagram | 20 |
+| Activity 5 — correct diagnosis | 20 |
+| Code quality (clear names, comments, `setup.py` correct) | 10 |
+| ⭐ Extra activities | +10 each |
 
 ---
 
-# 6. Summary
-
-These activities help you:
-
-- Build TF trees  
-- Understand spatial relationships  
-- Work with static and dynamic transforms  
-- Simulate real robot sensor setups  
-- Debug TF2 issues  
-- Prepare for more advanced robotics modules  
-
-TF2 is the foundation for everything that comes next in robotics.
-
-Practice these activities until TF2 feels natural — like a language you can speak fluently.
-
-## Navigation
-
-- [Back to Home](Home)  
-- [Before: TF2 Summary](TF2-Summary)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [TF2 Summary](TF2-Summary) | [1 · TF2](Introduction-to-TF2) | **Next module:** [Introduction to URDF](Introduction_to_URDF) |
