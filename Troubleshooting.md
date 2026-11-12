@@ -115,9 +115,25 @@ See the full table in [ros2_control CLI § 6](ros2_control_cli). The most common
 | `Resource conflict for controller` | Two controllers want the same command interface → `ros2 control switch_controllers` |
 | Gazebo crashes when loading `gz_ros2_control` | Another workspace in your environment provides `controller_manager`; `ros2 pkg prefix controller_manager` must be `/opt/ros/jazzy` |
 
+## MoveIt 2
+
+| Symptom | Fix |
+|---------|-----|
+| `move_group` / RViz die with `symbol lookup error ... libfastcdr ... undefined symbol` | ROS packages at different versions: `sudo apt update && sudo apt upgrade` (if interrupted: `sudo dpkg --configure -a`) |
+| RViz: `class moveit_rviz_plugin/MotionPlanning ... does not exist` (as a Panel) | Add MotionPlanning as a **Display** (Add → MotionPlanning), not as a panel |
+| Plan works, Execute fails: `Action client not connected` / `Unable to identify any set of controllers` | Controller names/joints in `moveit_controllers.yaml` ≠ ros2_control controllers; or the controllers are not active (`ros2 control list_controllers`) |
+| Goal marker red / `No IK solution` | Pose out of reach or in collision. For arms with < 6 joints use `position_only_ik: true` and *Approx IK Solutions* |
+| `moveit_py` script: `exit code -11` after it finished | Known crash at shutdown; harmless if the motions succeeded |
+| `MoveItPy` cannot find the robot | Run the script with its launch file (it passes all MoveIt parameters), not with `ros2 run` |
+| `No 3D sensor plugin(s) defined for octomap updates` | Informational: no depth camera configured |
+
 ---
 
 Didn't find your problem? Search the error on https://robotics.stackexchange.com (tag `ros2`) or the Nav2 / Gazebo GitHub issues — and tell your instructor so it can be added here.
+
+---
+
+⬅️ Back to [🏠 Home](Home)
 
 ---
 

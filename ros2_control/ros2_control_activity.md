@@ -134,4 +134,4 @@ Add a second controller to the Jackal: `velocity_controllers/JointGroupVelocityC
 
 | ⬅️ Previous | Module | Next ➡️ |
 |:--|:--:|--:|
-| [Writing a Hardware Interface](ros2_control_hardware) | [9 · ros2_control](ros2_control_overview) | [🏠 Home](Home) |
+| [Writing a Hardware Interface](ros2_control_hardware) | [9 · ros2_control](ros2_control_overview) | **Next module:** [MoveIt Overview & Install](moveit_overview) |

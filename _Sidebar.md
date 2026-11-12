@@ -111,6 +111,14 @@
 - 📝 [Activity](ros2_control_activity)
 </details>
 
+<details>
+<summary><b>10 · MoveIt 2</b></summary>
+
+- [Overview & Install](moveit_overview)
+- [Connect to Your Robot](moveit_own_robot)
+- [MoveIt from Python](moveit_python)
+- 📝 [Activity](moveit_activity)
+</details>
+
 ---
 🆘 [Troubleshooting & FAQ](Troubleshooting)
-🔸 MoveIt 2 — *coming soon*
