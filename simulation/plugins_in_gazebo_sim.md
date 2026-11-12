@@ -1,281 +1,136 @@
-# plugins_in_gazebo_sim.md  
-Understanding Plugins in Gazebo Sim (Harmonic)
+🏠 [Home](Home) › [3 · Gazebo Sim](intro_gazebo_sim) › **Plugins & Summary**
 
-Plugins are one of the core mechanisms that make Gazebo Sim modular, extensible, and powerful. They allow you to add new behaviors, connect sensors, control robots, modify the GUI, and extend the simulator without modifying its core.
+# Plugins in Gazebo Sim (Harmonic) + Module Summary
 
-This chapter explains what plugins are, how they are organized, how they are loaded, and how they are used — without diving into advanced C++.
+Plugins are the mechanism that makes Gazebo modular: **almost everything you used in this module is a plugin** — physics, sensors, the 3D view, the play button. This chapter explains the types of plugins, how they are loaded and which ones you will use with the P3DX. No C++ required.
 
 ---
 
 # 1. What is a plugin?
 
-A plugin is a dynamically loaded module that extends Gazebo Sim with new functionality.  
-Plugins can:
+A plugin is a **shared library (`.so`) loaded at runtime** when it is referenced in an SDF file. It can:
 
-- control the world  
-- control a robot or model  
-- process sensor data  
-- modify the GUI  
-- add tools and editors  
-- interact with physics  
-- publish or subscribe to topics  
+- step the physics, update sensors, publish the scene (world systems)
+- drive a robot or move joints (model systems)
+- add panels and tools to the interface (GUI plugins)
 
-They are loaded at runtime when referenced in an SDF file.
+In Gazebo Sim the server‑side plugins are called **systems**.
 
 ---
 
-# 2. Types of plugins in Gazebo Sim
+# 2. Where a plugin goes defines what it controls
 
-Gazebo Sim organizes plugins by where they attach in the simulation.
+```mermaid
+flowchart TD
+    W["world"] --> WP["world systems<br/>Physics, Sensors, Imu, NavSat,<br/>UserCommands, SceneBroadcaster, Contact"]
+    W --> M["model"]
+    M --> MP["model systems<br/>DiffDrive, JointStatePublisher,<br/>OdometryPublisher, JointPositionController"]
+    M --> L["link"] --> S["sensor<br/>(configured in SDF, updated by a world system)"]
+    W --> G["gui"]
+    G --> GP["GUI plugins<br/>MinimalScene, WorldControl,<br/>ImageDisplay, VisualizeLidar"]
+```
 
-## 2.1 World plugins
-Attached to the `<world>` element.  
-They control global behavior:
-
-- physics systems  
-- sensors system  
-- scene broadcasting  
-- user commands  
-- collision/contact systems  
-
-Examples:  
-- `Physics`  
-- `SceneBroadcaster`  
-- `UserCommands`  
-- `Contact`  
+| Placed inside | Type | Examples |
+|---------------|------|----------|
+| `<world>` | World system | `Physics`, `Sensors`, `Imu`, `NavSat`, `Contact`, `UserCommands`, `SceneBroadcaster` |
+| `<model>` (or `<gazebo>` in URDF) | Model system | `DiffDrive`, `JointStatePublisher`, `OdometryPublisher`, `JointPositionController` |
+| `<gui>` | GUI plugin | `MinimalScene`, `WorldControl`, `WorldStats`, `ImageDisplay`, `VisualizeLidar`, `Teleop` |
 
 ---
 
-## 2.2 Model plugins
-Attached to a specific `<model>`.  
-They control:
-
-- robot behavior  
-- actuators  
-- joint movement  
-- model-level logic  
-
-Examples:  
-- differential drive controllers  
-- Pioneer 3‑DX controllers  
-- custom robot behaviors  
-
----
-
-## 2.3 Sensor plugins
-Attached to a `<sensor>`.  
-They process or modify sensor data:
-
-- cameras  
-- depth cameras  
-- LiDAR  
-- IMUs  
-
-They can publish topics, filter data, or add custom processing.
-
----
-
-## 2.4 GUI plugins
-Attached to the `<gui>` block.  
-They extend the user interface:
-
-- 3D views  
-- world control panels  
-- teleoperation tools  
-- camera viewers  
-- entity tree and inspector  
-- shape/light insertion tools  
-
-Examples:  
-- `MinimalScene`  
-- `WorldControl`  
-- `ImageDisplay`  
-- `Shapes`  
-- `Lights`  
-- `EntityTree`  
-
----
-
-# 3. How plugins are loaded
-
-Plugins are loaded through SDF using:
+# 3. Syntax
 
 ```xml
-<plugin filename="PLUGIN_LIBRARY" name="PLUGIN_NAME">
+<plugin filename="LIBRARY" name="CLASS">
   <!-- optional configuration -->
 </plugin>
 ```
 
-- **filename**: the `.so` file that implements the plugin  
-- **name**: the internal plugin name  
-- **configuration**: optional parameters  
+| Attribute | Server systems | GUI plugins |
+|-----------|----------------|-------------|
+| `filename` | Library name, e.g. `gz-sim-diff-drive-system` | Plugin name, e.g. `ImageDisplay` |
+| `name` | C++ class, e.g. `gz::sim::systems::DiffDrive` | Any title, e.g. `"Image Display"` |
 
-Where you place the plugin determines its type:
-
-- inside `<world>` → world plugin  
-- inside `<model>` → model plugin  
-- inside `<sensor>` → sensor plugin  
-- inside `<gui>` → GUI plugin  
+> ⚠️ A typo in `filename` or `name` prints `Failed to load system plugin` in the terminal — but the simulation **keeps running** without that functionality. Always read the terminal output when something "does nothing".
 
 ---
 
-# 4. How plugins are structured (conceptually)
+# 4. A model plugin in action: DiffDrive
 
-Even without C++, it helps to understand the conceptual structure:
-
-```
-plugin
- ├── loaded dynamically by Gazebo
- ├── receives configuration from SDF
- ├── connects to world/model/sensor/GUI
- ├── runs logic every update cycle
- └── publishes or modifies data
-```
-
-All plugins follow this lifecycle:
-
-1. **Load**  
-2. **Configure**  
-3. **Connect**  
-4. **Update**  
-
----
-
-# 5. How plugins are compiled (high-level)
-
-You do NOT need C++ for this course, but the general idea is:
-
-1. A `.cc` file implements the plugin.  
-2. It is compiled using `colcon` or `cmake`.  
-3. The result is a `.so` shared library.  
-4. Gazebo loads it when referenced in SDF.
-
-You only need to know this if you want to create custom plugins later.
-
----
-
-# 6. How plugins are used
-
-Plugins expose functionality through:
-
-- GUI panels  
-- services  
-- topics  
-- events  
-- world updates  
-
-Examples:
-
-- `WorldControl` → play/pause/step  
-- `ImageDisplay` → view camera topics  
-- `CameraTracking` → follow an entity  
-- `Spawn` → insert models  
-- `Shapes` → insert primitives  
-
-Users interact with plugins through the GUI or through ROS/Gz topics.
-
----
-
-# 7. Conceptual example (no C++)
-
-Imagine you want:
-
-- a 3D view  
-- camera tracking  
-- world control  
-
-You would load:
+This is the plugin that will move the P3DX in the next module. It converts velocity commands into wheel speeds and publishes odometry:
 
 ```xml
-<plugin filename="MinimalScene" name="3D View"/>
-<plugin filename="CameraTracking" name="Camera Tracking"/>
-<plugin filename="WorldControl" name="World control"/>
+<plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+  <left_joint>p3dx_left_wheel_joint</left_joint>
+  <right_joint>p3dx_right_wheel_joint</right_joint>
+  <wheel_separation>0.316</wheel_separation>
+  <wheel_radius>0.09</wheel_radius>
+  <topic>cmd_vel</topic>            <!-- input:  gz.msgs.Twist -->
+  <odom_topic>odom</odom_topic>     <!-- output: gz.msgs.Odometry -->
+</plugin>
 ```
 
-Each plugin adds one piece of functionality.  
-Together, they form a complete GUI experience.
+Try it **now**, without ROS, with the demo world shipped with Gazebo:
+
+```bash
+gz sim -r diff_drive.sdf
+# in another terminal: make the blue vehicle drive in a circle
+gz topic -t /model/vehicle_blue/cmd_vel -m gz.msgs.Twist -p "linear: {x: 0.5}, angular: {z: 0.3}"
+```
 
 ---
 
-# summary_gazebo_sim.md  
-Course Summary: Gazebo Sim (Harmonic)
+# 5. Lifecycle of a system (conceptual)
 
-This final chapter summarizes everything covered in the Gazebo Sim module and explains how it connects to the next part of the course: working with the Pioneer 3‑DX robot.
+```text
+Configure  → read the SDF parameters, find joints/links       (once)
+PreUpdate  → apply commands before the physics step            (every step)
+Update     → the physics engine advances
+PostUpdate → read the new state, publish sensor data / odometry (every step)
+```
 
----
-
-# 1. What you learned in this module
-
-You now understand the full workflow for using Gazebo Sim (Harmonic):
-
-- how worlds are structured  
-- how physics, sensors, and systems work  
-- how to configure scenes, lighting, and ground planes  
-- how to build a complete GUI inside a single SDF  
-- how GUI plugins work and how they are organized  
-- how to spawn, inspect, transform, and visualize entities  
-- how to use teleoperation and camera tools  
-- how to extend the simulator with plugins  
-
-You also learned how to read and write SDF files with confidence.
+Writing your own system means implementing these functions in C++ and compiling a `.so` with CMake — out of the scope of this course, but now you know what happens inside.
 
 ---
 
-# 2. Key chapters and what they covered
+# 6. Plugins you will use with the P3DX
 
-- **World structure** — how a Gazebo world is defined  
-- **Scene configuration** — lighting, background, grid, ambient  
-- **Simulation systems** — physics, sensors, broadcaster, commands  
-- **GUI creation** — building a full interface inside `<gui>`  
-- **GUI plugins** — tools, panels, views, inspectors  
-- **Interaction tools** — shapes, lights, transforms, screenshots  
-- **World control** — play/pause, stepping, stats  
-- **Plugins overview** — world, model, sensor, GUI plugins  
-
-Each chapter built toward the final goal:  
-**a complete custom GUI world defined entirely in SDF.**
+| Plugin | Where | Purpose | Module |
+|--------|-------|---------|--------|
+| `DiffDrive` | robot | `cmd_vel` → wheels, odometry | ROS 2 ↔ Gazebo |
+| `JointStatePublisher` | robot | wheel angles → `joint_states` | ROS 2 ↔ Gazebo |
+| `OdometryPublisher` | robot | ground‑truth odometry for SLAM | SLAM |
+| `Sensors` + `gpu_lidar` | world + robot | LiDAR scans | SLAM |
+| `Imu`, `NavSat` | world + robot | IMU and GPS | Outdoor navigation |
 
 ---
 
-# 3. How this connects to Pioneer 3‑DX
+# 7. Module summary
 
-The next module introduces the **Pioneer 3‑DX mobile robot**.
+## What you learned
 
-Everything you learned here prepares you for:
+- How a world is structured: systems, lights, models, links, joints, sensors
+- That **sensors need world systems**, and that declaring any plugin disables the defaults
+- How to reuse **Fuel** models (URL or `model://` + `GZ_SIM_RESOURCE_PATH`)
+- How to simulate IMU, cameras, depth, RGB‑D, LiDAR, contact, magnetometer, GPS and thermal sensors
+- How to add **realistic noise** — and to validate it with `gz sdf -k`
+- How to build a complete **GUI layout** inside the SDF
+- The three families of plugins and how they are loaded
 
-- loading Pioneer into Gazebo  
-- attaching sensors (LiDAR, cameras, IMU)  
-- using GUI tools to inspect and debug the robot  
-- controlling Pioneer with teleoperation  
-- visualizing Pioneer’s sensor data  
-- adding model plugins for robot control  
-- integrating ROS 2 or Gz Transport  
+## Cheat sheet
 
-Your custom GUI world becomes the foundation for:
+```bash
+gz sim -r world.sdf          # run          | gz sim -s -r world.sdf   # server only
+gz sdf -k world.sdf          # validate     | gz topic -l / -e -t /x   # topics
+gz model --list              # models       | gz service -l            # services
+```
 
-- robot navigation  
-- mapping  
-- localization  
-- teleoperation  
-- simulation experiments  
+## What comes next
 
-You now have the environment and tools needed to work with a real robot model.
+In the next module, **[ROS 2 ↔ Gazebo Bridge](ros_gz_bridge)**, you will spawn the **Pioneer 3‑DX** you modeled in URDF inside Gazebo, add `DiffDrive` and `JointStatePublisher`, and connect everything to ROS 2 with `ros_gz_bridge` so you can drive it with `cmd_vel` and see it in RViz2.
 
 ---
 
-# 4. What comes next
-
-The next chapter begins the **Pioneer 3‑DX module**, where you will:
-
-- explore the robot’s structure  
-- understand its sensors and actuators  
-- load it into Gazebo  
-- control it from the GUI  
-- integrate it with ROS 2  
-- run navigation demos  
----
-# Navigation
-
-- [Back to Home](Home)
-- [Before: Gui From Scratch](gui_from_scratch)
-- [Next: Gazebo Activity](gazebo_activity)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [GUI from Scratch](gui_from_scratch) | [3 · Gazebo Sim](intro_gazebo_sim) | [📝 Gazebo Activity](gazebo_activity) |

@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [3 · Gazebo Sim](intro_gazebo_sim) › **Worlds & Terrain**
+
 # Creating Worlds and Terrain in Gazebo Sim (Hands‑On)
 
 This chapter teaches how to build complete worlds in Gazebo Sim (Harmonic) using SDFormat.  
@@ -53,6 +55,13 @@ A directional light simulates sunlight:
 ```
 
 This light illuminates the entire scene.
+
+| Element | Meaning |
+|---------|---------|
+| `type` | `directional` (sun, parallel rays), `point` (bulb), `spot` (flashlight) |
+| `direction` | Vector the light points to — here down and slightly sideways |
+| `diffuse` / `specular` | Color of the light (RGBA 0–1) and of the highlights |
+| `<cast_shadows>true</cast_shadows>` | Optional: enable shadows |
 
 ---
 
@@ -205,6 +214,10 @@ Run:
 gz sim 02_world_with_box.sdf
 ```
 
+The box has no `<static>` tag and no `<inertial>`, so it is a **dynamic** body with the default mass (1 kg). It starts at z = 0.5 (half its height), so it rests exactly on the ground. Change the pose to `0 0 3 0 0 0.5`, press ▶, and watch it fall and rotate.
+
+> 💡 `<static>true</static>` = the model never moves (walls, furniture you don't want to push). Static models are also cheaper to simulate.
+
 ---
 
 ## 6. Adding Multiple Objects
@@ -258,18 +271,60 @@ Create `03_world_multiple_objects.sdf`:
 </sdf>
 ```
 
+```bash
+gz sim 03_world_multiple_objects.sdf
+```
+
+> ⚠️ Every `<model>` in a world needs a **unique name**. Two models called `box` → the second one is not loaded.
+
+---
+
+## 6.1 Walls: a simple room
+
+Robots need obstacles to map and navigate. A wall is just a long, thin, static box. Example — one wall of a 6 × 6 m room:
+
+```xml
+<model name="wall_north">
+  <static>true</static>
+  <pose>0 3 0.5 0 0 0</pose>
+  <link name="link">
+    <collision name="c"><geometry><box><size>6 0.1 1</size></box></geometry></collision>
+    <visual name="v">
+      <geometry><box><size>6 0.1 1</size></box></geometry>
+      <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material>
+    </visual>
+  </link>
+</model>
+```
+
+Copy it three times (`wall_south` at y = −3, `wall_east`/`wall_west` at x = ±3 with yaw = 1.5708) to close the room.
+
+## 6.2 Real terrain from Fuel
+
+For outdoor scenes you don't need to model terrain by hand: Fuel has complete environments. In the outdoor‑navigation module you will use **Sonoma Raceway**, a real race track:
+
+```xml
+<include>
+  <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Sonoma Raceway</uri>
+  <pose>-287.5 143.5 -7 0 0 0</pose>
+</include>
+```
+
+(≈100 MB, the first download takes a while.)
+
 ---
 
 ## 7. Final Exercise
 
 Create a world that includes:
 
-- a directional light  
-- a ground plane  
-- at least 3 objects  
-- different poses  
-- different sizes  
-- a meaningful arrangement (e.g., a small scene)  
+- a directional light
+- a ground plane
+- a **closed room** (4 walls) of at least 6 × 6 m
+- at least 5 obstacles inside, with different sizes and orientations (yaw)
+- at least one **dynamic** object that falls when the simulation starts
+
+💡 Keep this world: in the SLAM module you can map it with the P3DX.
 
 Save it as:
 
@@ -278,10 +333,9 @@ Save it as:
 ```
 
 Launch it and verify that all objects appear correctly.
+
 ---
 
-# Navigation
-
-- [Back to Home](Home)
-- [Before: Fuel Model](fuel_models)
-- [Next: Sensors](sensors_in_gazebo_sim)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Fuel Models](fuel_models) | [3 · Gazebo Sim](intro_gazebo_sim) | [Sensors](sensors_in_gazebo_sim) |

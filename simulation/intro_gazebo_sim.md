@@ -1,116 +1,66 @@
+🏠 [Home](Home) › **3 · Gazebo Sim**
+
 # Introduction to Gazebo Sim (Harmonic)
 
-Gazebo Sim (Harmonic) is a modern, modular, high‑fidelity robotics simulator used in research, industry, and education. It provides realistic physics, GPU‑accelerated rendering, advanced sensors, and a flexible architecture that allows developers to build complex robotic environments and test algorithms safely and efficiently.
+**Gazebo Sim** (version *Harmonic*, the one paired with ROS 2 Jazzy) is a modern, modular, physics‑based robot simulator. It lets you test robots, sensors and algorithms **safely and repeatably** before touching real hardware.
 
-This chapter introduces the core concepts of Gazebo Sim and prepares students to build worlds, models, and simulations in later chapters.
-
----
-
-## 1. What is Gazebo Sim?
-
-Gazebo Sim is a physics‑based simulator designed for:
-
-- testing robot designs  
-- validating control algorithms  
-- simulating sensors  
-- building realistic environments  
-- integrating with ROS 2  
-
-It is the successor to Gazebo Classic and is built on a modern, modular architecture that separates rendering, physics, sensors, and communication layers.
+**In this module you will:** write worlds in SDFormat, use online models, simulate 9 types of sensors (with and without noise), and build your own GUI — all **without ROS**. In the next module you will connect it to ROS 2.
 
 ---
 
-## 2. Installing Gazebo Sim and the ROS 2 Bridge
+## 1. Installation and first check
 
-Gazebo Sim (Harmonic) is installed **through ROS 2 packages**, using the `ros-gz` integration layer.  
-Students must install **both** packages explicitly:
-
-### Install Gazebo Sim + ros_gz + ros_gz_bridge
+Gazebo Harmonic is installed together with the ROS integration packages (already done in [Environment Setup](Environment-Setup)):
 
 ```bash
-sudo apt update
-sudo apt install ros-${ROS_DISTRO}-ros-gz
-sudo apt install ros-${ROS_DISTRO}-ros-gz-bridge
+sudo apt install ros-jazzy-ros-gz
 ```
-
-### Verify Gazebo Sim installation
 
 ```bash
-gz sim --help
+gz sim --version                                   # → Gazebo Sim, version 8.x.x
+ros2 run ros_gz_bridge parameter_bridge --help     # the ROS 2 ↔ Gazebo bridge
 ```
 
-### Verify the ROS 2 ↔ Gazebo bridge
+> 💡 Older tutorials say **Ignition** (`ign gazebo`, `ignition.msgs.*`). That is the old name of the same project; in Harmonic everything is `gz` (`gz sim`, `gz.msgs.*`).
+
+---
+
+## 2. Architecture: server, GUI and systems
+
+```mermaid
+flowchart LR
+    subgraph server["gz sim server"]
+      direction TB
+      P["Physics system"] --- S["Sensors system"]
+      S --- U["UserCommands"] --- B["SceneBroadcaster"]
+    end
+    server <-- "gz-transport topics" --> GUI["gz sim GUI<br/>(GUI plugins)"]
+    server <-- "gz-transport topics" --> T["your tools:<br/>gz topic, ros_gz_bridge"]
+```
+
+- The **server** runs the simulation. Everything it does is implemented by **systems** (plugins): physics, sensors, user commands…
+- The **GUI** is a separate process made of **GUI plugins** (3D view, play/pause, image viewer…).
+- They talk through **gz‑transport** (Gazebo's own publish/subscribe middleware, similar to ROS topics but **not** ROS).
+
+> ⚠️ **The most important rule of this module:** if your world file does **not** declare any `<plugin>`, Gazebo loads three default systems: **Physics, UserCommands, SceneBroadcaster**. Sensors are **not** included! As soon as you need sensors you must declare the systems yourself — and then you must also declare those three, because the defaults are no longer loaded. You will see this in practice in the [Sensors](sensors_in_gazebo_sim) page.
+
+| Engine type | Options in Harmonic |
+|-------------|---------------------|
+| Physics | **DART** (default), **Bullet‑Featherstone**, **TPE** (trivial physics, very fast, no dynamics) |
+| Rendering | **OGRE 2** (default, PBR materials, GPU sensors), OGRE 1 |
+
+---
+
+## 3. Your first world
+
+Create a folder for the module and the file `minimal_world.sdf`:
 
 ```bash
-ros2 run ros_gz_bridge parameter_bridge --help
+mkdir -p ~/gz_ws/sdformat && cd ~/gz_ws/sdformat
 ```
-
-If both commands show help menus, the installation is correct.
-
----
-
-## 3. Internal Architecture Overview
-
-Gazebo Sim is composed of several independent subsystems:
-
-- **Rendering** — GPU‑accelerated visualization  
-- **Physics** — collisions, dynamics, solvers  
-- **Sensors** — cameras, LiDAR, IMU, depth  
-- **Transport** — asynchronous messaging  
-- **GUI** — modular visualization tools  
-- **Systems (plugins)** — extend simulation behavior  
-- **SDFormat** — describes models and worlds  
-
----
-
-## 4. Rendering Engines
-
-Gazebo Sim supports:
-
-- **OGRE 2** (default)  
-- **OptiX** (GPU ray tracing for LiDAR)  
-
-Rendering engines handle lighting, shadows, materials, shaders, and camera pipelines.
-
----
-
-## 5. Physics Engines
-
-Gazebo Sim supports:
-
-- **DART** (default, accurate)  
-- **TPE** (simple, fast)  
-- **Bullet** (experimental)  
-
-Physics engines compute collisions, dynamics, friction, and stability.
-
----
-
-## 6. Supported Sensors
-
-Gazebo Sim includes:
-
-- GPU LiDAR  
-- CPU LiDAR  
-- RGB camera  
-- Depth camera  
-- RGBD camera  
-- IMU  
-- GPS  
-- Magnetometer  
-- Contact sensors  
-- Thermal camera  
-- Segmentation camera  
-
-All sensors publish through Gazebo Transport.
-
----
-
-## 7. Launching Your First World
-
-### Minimal world (NO includes, NO external models)
 
 ```xml
+<?xml version="1.0"?>
 <sdf version="1.9">
   <world name="minimal_world">
     <light type="directional" name="sun">
@@ -147,89 +97,78 @@ All sensors publish through Gazebo Transport.
 </sdf>
 ```
 
-Launch:
-
 ```bash
-gz sim minimal_world.sdf
+gz sim minimal_world.sdf        # opens paused: press ▶ (bottom left) to start
+gz sim -r minimal_world.sdf     # -r = start running immediately
 ```
 
-This world **always works**, because it uses **zero external models**.
+✅ **Checkpoint** — the GUI opens with a gray floor. This world **always works** because it uses no external models.
+
+### Useful command‑line options
+
+| Command | Meaning |
+|---------|---------|
+| `gz sim -r world.sdf` | Run immediately |
+| `gz sim -s -r world.sdf` | **Server only** (no GUI) — faster, ideal for testing |
+| `gz sim -g` | GUI only (connect to a running server) |
+| `gz sim shapes.sdf` | Load one of the worlds shipped with Gazebo (`shapes.sdf`, `sensors.sdf`, `diff_drive.sdf`…) |
+| `gz topic -l` | List gz topics |
+| `gz topic -e -t /topic` | Print the messages of a topic |
+| `gz service -l` | List services |
+| `gz sdf -k file.sdf` | **Check** an SDF file for errors |
 
 ---
 
-## 8. Gazebo Sim GUI Overview
+## 4. The GUI at a glance
 
-The GUI includes:
+![Gazebo Sim GUI](images/gazebo/custom_gui_world.png)
 
-- Entity Tree  
-- Component Inspector  
-- Transform Controls  
-- Physics Panel  
-- Rendering Panel  
-- Topic Viewer  
-- Lidar Visualizer  
-- Camera Viewer  
-- GUI Plugins  
+| Area | Content |
+|------|---------|
+| Top‑left toolbar | Insert shapes and lights; select / translate / rotate; grid, screenshot, copy/paste |
+| Bottom‑left | Play/pause, step, reset |
+| Bottom‑right | Real‑time factor (RTF): 100 % = simulation as fast as real time |
+| Right panel | Entity tree, component inspector, and any GUI plugin you add (⋮ menu, top right) |
 
----
-
-## 9. Transport Layer
-
-Gazebo Transport provides:
-
-- topics  
-- services  
-- publishers/subscribers  
-- logging  
-
-It is not ROS, but can connect to ROS 2 using ros_gz.
+Mouse: **left‑drag** rotate · **right‑drag / wheel** zoom · **middle‑drag** pan.
 
 ---
 
-## 10. What is SDFormat?
+## 5. Supported sensors
 
-SDFormat (`.sdf`) describes:
-
-- models  
-- worlds  
-- sensors  
-- lights  
-- physics  
-- plugins  
-- materials  
-
-It is more expressive than URDF and supports full world descriptions.
+GPU LiDAR, CPU LiDAR, RGB camera, depth camera, RGB‑D camera, thermal camera, segmentation camera, IMU, magnetometer, GPS (NavSat), altimeter, air pressure, contact, force‑torque… All of them publish through gz‑transport and can be bridged to ROS 2.
 
 ---
 
-## 11. File Locations
+## 6. SDFormat in one paragraph
 
-Gazebo Sim does **not** ship with default models.  
-Fuel is the primary source of assets.
-
-Local paths:
-
-- `~/.gz/models` — user models  
-- `~/.gz/fuel` — Fuel downloads  
+**SDFormat (`.sdf`)** describes **worlds** (lights, physics, plugins, models) and **models** (links, joints, sensors, plugins). It is more expressive than URDF: URDF only describes one robot, SDF describes a whole scene. Gazebo converts URDF to SDF automatically when you spawn a robot.
 
 ---
 
-## 12. Next Steps
+## 7. Where Gazebo looks for files
 
-The next chapters will cover:
-
-- SDFormat in depth (hands‑on)  
-- Fuel and real models  
-- Creating worlds and terrain  
-- Sensors with and without noise  
-- Building a custom GUI  
-- Understanding plugins in Gazebo Sim  
-
-Each chapter includes practical exercises and complete `.sdf` files.
+| Path | Content |
+|------|---------|
+| `~/.gz/fuel/` | Cache of models downloaded from **Gazebo Fuel** (the online model library) |
+| `GZ_SIM_RESOURCE_PATH` | Environment variable with extra folders where `model://name` is searched |
+| `~/.gz/sim/8/` | Your GUI and server default configuration |
 
 ---
 
-# Navigation
+## 8. What's next
 
-- [Back to Home](Home)
-- [Next: SdFormat](sdformat_in_depth)
+| Page | Topic |
+|------|-------|
+| [SDFormat in depth](sdformat_in_depth) | Models, links, joints, sensors, plugins — file by file |
+| [Fuel models](fuel_models) | Reuse thousands of online models |
+| [Worlds & terrain](create_world_and_terrain) | Build complete scenes |
+| [Sensors](sensors_in_gazebo_sim) / [Noise](sensors_noise_in_gazebo_sim) | Simulate every sensor and make it realistic |
+| [GUI from scratch](gui_from_scratch) | A custom interface defined in SDF |
+| [Plugins](plugins_in_gazebo_sim) | How Gazebo is extended |
+
+---
+
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [📝 URDF Activity](Activity-urdf) | [3 · Gazebo Sim](intro_gazebo_sim) | [SDFormat](sdformat_in_depth) |

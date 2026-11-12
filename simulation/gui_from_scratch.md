@@ -1,3 +1,5 @@
+🏠 [Home](Home) › [3 · Gazebo Sim](intro_gazebo_sim) › **GUI from Scratch**
+
 # Creating a Custom GUI World in Gazebo Sim (Harmonic)
 
 This chapter explains step by step how to build a complete custom GUI inside a single SDF world file.  
@@ -8,6 +10,12 @@ Everything lives in one file:
 ```
 custom_gui_world.sdf
 ```
+
+This is the result you will get:
+
+![Custom GUI world](images/gazebo/custom_gui_world.png)
+
+> 💡 If a world has **no** `<gui>` block, Gazebo uses your default layout (`~/.gz/sim/8/gui.config`). Writing the `<gui>` inside the world makes the layout **part of the project**: everyone who opens the world sees the same tools.
 
 ---
 
@@ -34,8 +42,9 @@ Gazebo’s GUI depends on several simulation systems. These must be loaded befor
 
 **Explanation:**
 
-- **Physics**: runs the simulation engine.  
-- **Sensors**: updates cameras, LiDAR, IMUs, etc.  
+- **physics** block: step size 1 ms, real‑time factor 1.0 (`type="ignored"` means "use the engine of the Physics system", DART by default).
+- **Physics**: runs the simulation engine.
+- **Sensors**: updates rendering sensors (cameras, LiDAR, depth…).  
 - **SceneBroadcaster**: sends world updates to the GUI.  
 - **UserCommands**: enables GUI actions like spawn/delete.  
 - **Contact**: computes collisions.  
@@ -411,8 +420,19 @@ These plugins support robot teleoperation and camera visualization.
 
 **Explanation:**
 
-- **Teleop**: publishes velocity commands to `/model/andino/cmd_vel`.  
+- **Teleop**: publishes `gz.msgs.Twist` velocity commands to the configured topic. `/model/andino/cmd_vel` is just an example (the Andino robot); for the P3DX of the next module you will use `/cmd_vel`. You can also change the topic from the panel.
 - **ImageDisplay**: displays camera topics; starts collapsed.
+
+Other useful GUI plugins you can add the same way (⋮ menu lists all of them):
+
+| Plugin `filename` | Use |
+|-------------------|-----|
+| `VisualizeLidar` | Draws LiDAR rays/points in the 3D view |
+| `TopicViewer` / `TopicEcho` | Browse topics and print messages |
+| `ResourceSpawner` | Insert models from Fuel or local folders |
+| `ApplyForceTorque` | Push models and apply torques with the mouse |
+| `JointPositionController` | Sliders to move the joints of a selected model |
+| `Plotting` | Plot any numeric field of a topic over time |
 
 ---
 
@@ -470,7 +490,7 @@ At the end of the world, a directional light and a ground plane are defined.
 
 ---
 
-# 12. Full SDF file (exactly your code)
+# 12. Full SDF file
 
 ```xml
 <?xml version="1.0"?>
@@ -783,8 +803,19 @@ At the end of the world, a directional light and a ground plane are defined.
   </world>
 </sdf>
 ```
-# Navigation
 
-- [Back to Home](Home)
-- [Before: Sensor Noise in Gazebo](sensors_noise_in_gazebo_sim)
-- [Next: Plugins in Gazebo](plugins_in_gazebo_sim)
+Run it:
+
+```bash
+gz sim custom_gui_world.sdf
+```
+
+✅ **Checkpoint** — the world starts **paused** (`start_paused`), with the shapes/lights toolbar at the top left, play controls at the bottom left, the RTF at the bottom right and four collapsed panels on the right (Entity tree, Component inspector, Teleop, Image display).
+
+> 💡 Experiment: change `<background_color>`, set `<start_paused>false</start_paused>`, remove the `Shapes` plugin and reload. Each plugin is independent.
+
+---
+
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Sensor Noise](sensors_noise_in_gazebo_sim) | [3 · Gazebo Sim](intro_gazebo_sim) | [Plugins & Summary](plugins_in_gazebo_sim) |

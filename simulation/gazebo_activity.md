@@ -1,161 +1,109 @@
-# Activity: Building a Custom Sensor World and Full Visualization GUI in Gazebo Sim (Harmonic)
+🏠 [Home](Home) › [3 · Gazebo Sim](intro_gazebo_sim) › **Gazebo Activity**
 
-This activity challenges students to design a complete simulation world from scratch, including a fully customized GUI and a set of sensor-equipped objects. The goal is to understand how sensors, topics, and GUI plugins interact inside Gazebo Sim.
+# 📝 Activity: Sensor World + Visualization GUI in Gazebo Sim (Harmonic)
 
-Students will create a world containing **six boxes**, each equipped with a different sensor, and configure the GUI so that **all sensor data is visible through GUI visualization plugins**.
+Design a complete simulation world **from scratch**: six sensor‑equipped boxes and a custom GUI that shows all their data. You will combine everything from this module: SDF worlds, systems, sensors and GUI plugins.
 
 ---
 
 # 1. Objectives
 
-By completing this activity, students will:
-
-- create a custom world file in SDF  
-- build a complete GUI layout inside `<gui>`  
-- spawn multiple models with different sensors  
-- configure each sensor to publish data  
-- use GUI plugins to visualize all sensor outputs  
-- understand how sensors, topics, and GUI tools integrate  
-- validate the simulation visually and functionally  
+- Write a world file with the right **systems** for each sensor
+- Configure six different sensors with unique topics
+- Build a custom `<gui>` layout
+- Visualize every sensor in the GUI and verify it from the terminal
 
 ---
 
 # 2. Requirements
 
-Your world must contain:
+## World `sensor_world.sdf`
 
-- **6 boxes**, each with a different sensor:
-  1. IMU  
-  2. 2D LiDAR  
-  3. RGB camera  
-  4. Depth camera  
-  5. RGB‑D camera  
-  6. GPS  
+- `<physics>` block, `<scene>` block, a directional light and a ground plane
+- **All the systems** needed by your sensors (see the [table in Sensors § 2](sensors_in_gazebo_sim))
+- `<spherical_coordinates>` with the location of your university (for the GPS)
+- Some **target objects** (walls, cylinders, a Fuel model…) so cameras and the LiDAR see something
 
-- A **custom GUI** that includes:
-  - 3D View  
-  - World Control  
-  - World Stats  
-  - Image Display  
-  - Visualization Capabilities  
-  - Marker Manager  
-  - Camera Tracking  
-  - Select Entities  
-  - Entity Tree  
-  - Component Inspector  
+## Six boxes, one sensor each
 
-- All sensor topics must be visible through GUI plugins.
+| Box | Sensor `type` | Topic (suggested) | Shown in the GUI with |
+|-----|---------------|-------------------|-----------------------|
+| 1 | `imu` | `/box1/imu` | `TopicEcho` or `Plotting` (plot `angular_velocity.z`) |
+| 2 | `gpu_lidar` (2D, 360°) | `/box2/scan` | `VisualizeLidar` |
+| 3 | `camera` | `/box3/image` | `ImageDisplay` |
+| 4 | `depth_camera` | `/box4/depth` | `ImageDisplay` |
+| 5 | `rgbd_camera` | `/box5/rgbd` | `ImageDisplay` (`/box5/rgbd/image`) |
+| 6 | `navsat` | `/box6/gps` | `TopicEcho` |
 
----
+Each sensor must have a **unique name and topic**, `always_on` enabled and a sensible `update_rate`. Place the boxes at z = 1.0 m.
 
-# 3. Part A — Create the world structure
+## Custom GUI
 
-Create a new file:
+Inside `<gui>` include at least:
 
-```
-sensor_world.sdf
-```
+- `MinimalScene` (3D view, docked) + `GzSceneManager` + `InteractiveViewControl`
+- `WorldControl` and `WorldStats`
+- `ImageDisplay` (one instance per image you want to see — you can add several)
+- `VisualizeLidar`
+- `TopicEcho` (or `TopicViewer`)
+- `CameraTracking`, `SelectEntities`, `EntityTree`, `ComponentInspector`
+- `VisualizationCapabilities` (lets you view collisions, joints, inertia, frames)
 
-Inside it, define:
-
-- physics  
-- scene configuration  
-- lighting  
-- ground plane  
-
-This forms the base of your simulation.
+💡 Start from the GUI of [GUI from Scratch](gui_from_scratch) and the optional GUI block in [Sensors § 12](sensors_in_gazebo_sim).
 
 ---
 
-# 4. Part B — Add six sensor boxes
+# 3. Step by step
 
-Create **six models**, each a simple box with one sensor:
-
-### Box 1 — IMU  
-Publishes orientation and acceleration.
-
-### Box 2 — 2D LiDAR  
-Publishes laser scans.
-
-### Box 3 — RGB Camera  
-Publishes color images.
-
-### Box 4 — Depth Camera  
-Publishes depth images.
-
-### Box 5 — RGB‑D Camera  
-Publishes both RGB and depth.
-
-### Box 6 — GPS  
-Publishes latitude, longitude, altitude.
-
-Each sensor must:
-
-- have a unique name  
-- publish to a unique topic  
-- be placed at a visible height (e.g., z = 1.0)  
+1. **World base** — systems, light, ground. Run `gz sdf -k sensor_world.sdf` → `Valid.`
+2. **Add the boxes one by one.** After each box run the world and check its topic with `gz topic -e -t <topic> -n 1`. Do not add the next box until the current one publishes.
+3. **GUI** — add the plugins; arrange them docked/floating.
+4. **Visualization** — select each topic in its panel (press the refresh ↻ button first).
+5. **Validation** — see the checklist below.
 
 ---
 
-# 5. Part C — Build a complete custom GUI
+# 4. Validation checklist
 
-Inside `<gui>`, include at minimum:
-
-- `MinimalScene` (3D view)  
-- `WorldControl`  
-- `WorldStats`  
-- `ImageDisplay`  
-- `VisualizationCapabilities`  
-- `MarkerManager`  
-- `CameraTracking`  
-- `SelectEntities`  
-- `EntityTree`  
-- `ComponentInspector`  
-
-Your GUI must:
-
-- start with the 3D view docked  
-- show all visualization tools floating or docked  
-- allow the user to inspect entities  
-- allow the user to view camera and depth topics  
-- allow LiDAR visualization through visualization tools  
+- [ ] `gz sdf -k sensor_world.sdf` prints `Valid.` with no warnings
+- [ ] All six boxes appear in the scene and in the Entity Tree
+- [ ] `gz topic -l` lists the six topics and each one publishes data
+- [ ] Camera, depth and RGB‑D images are visible in `ImageDisplay`
+- [ ] The LiDAR rays are drawn by `VisualizeLidar`
+- [ ] IMU and GPS messages are readable in the GUI
+- [ ] `CameraTracking` can follow any box (right‑click → *Follow*)
+- [ ] The real‑time factor stays close to 100 %
 
 ---
 
-# 6. Part D — Configure sensor visualization
+# 5. ⭐ Extra challenges
 
-Students must verify that:
-
-- **ImageDisplay** shows:
-  - RGB camera feed  
-  - RGB‑D camera RGB feed  
-  - Depth camera feed (if supported)  
-
-- **VisualizationCapabilities** shows:
-  - LiDAR scan  
-  - RGB‑D depth overlay  
-  - markers and bounding boxes  
-
-- **MarkerManager** can display markers from sensors (if any)  
-
-- **WorldStats** updates correctly  
-- **CameraTracking** can follow any of the six boxes  
+1. **Noise on everything** — add realistic noise to all six sensors (validate with `gz sdf -k`) and show the difference in the GUI.
+2. **Moving sensors** — make box 2 a dynamic model with a `JointPositionController` or apply a torque with `ApplyForceTorque` so the LiDAR rotates while scanning.
+3. **Contact bumper** — add a seventh box with a contact sensor and drop a ball on it; display the contacts with `TopicEcho`.
 
 ---
 
-# 7. Part E — Simulation validation
+# 6. Deliverables
 
-Run the world and confirm:
+- `sensor_world.sdf`
+- A screenshot of the GUI showing **all** sensors at the same time
+- The output of `gz topic -e -t <topic> -n 1` for each sensor (text file)
+- 1 page: which system each sensor needed and one problem you had to debug
 
-- all six boxes appear in the scene  
-- all sensors publish data  
-- all GUI plugins load without errors  
-- all sensor topics are visible in the GUI  
-- the world runs at real‑time factor close to 1.0  
-- the GUI layout is clean and usable  
+# 7. Evaluation
+
+| Criterion | Points |
+|-----------|--------|
+| World valid, correct systems and spherical coordinates | 20 |
+| Six sensors publishing with unique topics | 40 |
+| Custom GUI with the required plugins | 20 |
+| All data visible in the GUI (screenshot) | 15 |
+| Report | 5 |
+| ⭐ Each extra challenge | +5 |
+
 ---
 
-# Navigation
-
-- [Back to Home](Home)
-- [Before: Plugins In Gazebo](plugins_in_gazebo_sim)
+| ⬅️ Previous | Module | Next ➡️ |
+|:--|:--:|--:|
+| [Plugins & Summary](plugins_in_gazebo_sim) | [3 · Gazebo Sim](intro_gazebo_sim) | **Next module:** [ros_gz_bridge + P3DX](ros_gz_bridge) |
